@@ -8,6 +8,8 @@ import { lire } from '../noyau/modele.js';
 import { VERSION } from '../version.js';
 import { changer } from '../session.js';
 import { COMMUNE } from '../noyau/echelles.js';
+import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, ouvrirSauvegarde, ecranResume, integrer, chargerEtat } from './sauvegarde.js';
+import { revoirCle, creerCle } from './secours.js';
 
 /**
  * @param {HTMLElement} racine
@@ -27,10 +29,22 @@ export async function afficherReglages(racine, o) {
   const dep = profil ? lire(profil, 'niveauDepart', {}) : {};
   const niveaux = [dep.bloc && `Bloc ${dep.bloc}`, dep.voie && `Voie ${dep.voie}`].filter(Boolean).join(' · ');
   const ici = () => afficherReglages(racine, o);
+  await chargerEtat();
+  const secours = await coffre.metaSecours();
+  const R = T.reglages;
+  const jourCourt = (/** @type {number} */ t) => new Date(t).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' });
+  const ouvrirUne = () => ouvrirSauvegarde(racine, {
+    titre: T.restaurer.titreReglages, retour: ici,
+    ouvert: async (c, entropie) => {
+      afficher(racine, h('section.ecran', h('div.verrou', h('p.aide', { role: 'status' }, T.restaurer.attente))));
+      await integrer(c, entropie, { neuf: false });
+      ecranResume(racine, c, { titre: T.restaurer.ouverte, texte: T.restaurer.ajoute, bouton: T.restaurer.terminer, suite: ici });
+    }
+  });
   /** @param {Record<string, unknown>} v */
   const sauver = async (v) => { if (profil) await changer(profil, v); ici(); };
   /** @param {string} lib @param {string} val @param {() => void} f @param {string} [aide] */
-  const ligne = (lib, val, f, aide) => h('button.ligne', { on: { click: f } }, h('span.lib', lib, aide && h('span.petit', aide)), h('span.val', val + ' ›'));
+  const ligne = (lib, val, f, aide) => h('button.ligne', { on: { click: f } }, h('span.lib', lib, aide && h('span.petit', aide)), h('span.val', (val ? val + ' ' : '') + '›'));
   /** @param {string} titre @param {string} val @param {(v: string) => Record<string, unknown>} f */
   const texte = (titre, val, f) => panneau(titre, fermer => {
     const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 40, value: val }));
@@ -75,6 +89,16 @@ export async function afficherReglages(racine, o) {
         h('div.lignes',
           h('div.ligne', h('span.lib', T.reglages.ouvrirAvec), h('span.val', m ? T.reglages.modes[m.mode] : '—')),
           m?.mode !== 'sans' && h('div.ligne', h('span.lib', T.reglages.reverrouiller, h('span.petit', T.reglages.reverrouillerAide)), h('span.val', T.reglages.minutes(5))))),
+      h('div.groupe', h('span.titre', R.sauvegarde),
+        h('div.lignes',
+          ligne(R.sauverMaintenant, '', () => sauvegarder(racine, ici), etatSauv.derniere ? R.derniere(jourCourt(etatSauv.derniere)) : R.jamais),
+          ligne(R.rappel, R.frequences[String(etatSauv.rappel)] ?? R.frequences['7'], () => panneau(R.rappel, fermer => Object.entries(R.frequences).sort((a, b) => (Number(a[0]) || 999) - (Number(b[0]) || 999)).map(([v, lib]) =>
+            h('button.boite', { 'aria-pressed': String(Number(v) === etatSauv.rappel), style: 'min-height:48px;font-size:15px', on: { click: async () => { fermer(); await fixerRappel(Number(v)); ici(); } } }, lib))), R.rappelAide),
+          ligne(R.cle, secours ? R.revoir : R.creer, () => secours ? revoirCle(racine, ici) : creerCle(racine, { retour: ici, fini: ici }),
+            secours ? (secours.verifiee ? R.cleVerifiee(new Date(secours.verifiee).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' })) : '') : R.cleACreer),
+          ligne(R.ouvrirSauvegarde, '', ouvrirUne, R.ouvrirSauvegardeAide))),
+      h('div.groupe', h('span.titre', R.enClair),
+        h('div.lignes', ligne(R.exporter, '', panneauCsv, R.exporterAide))),
       h('div.groupe', h('span.titre', T.reglages.donnees),
         h('div.carte', h('p.aide', T.reglages.donneesAide), h('button.btn.danger', { on: { click: confirmer } }, T.reglages.effacer))),
       h('p.petit', { style: 'text-align:center' }, T.reglages.version(VERSION)))));

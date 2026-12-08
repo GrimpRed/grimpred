@@ -266,3 +266,28 @@ button.jour-cal { border-color: var(--trait); }
 .interrupteur::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 10px; background: var(--encre); transition: left .15s; }
 .interrupteur[aria-checked="true"] { background: var(--action); border-color: var(--action); }
 .interrupteur[aria-checked="true"]::after { left: 23px; background: #fff; }
+/* v0.2 · clé de secours, sauvegarde, restauration */
+.mots ol { margin: 0; padding: 0; list-style: none; counter-reset: mot; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(6, auto); gap: 8px 14px; }
+.mots li { counter-increment: mot; display: flex; align-items: baseline; gap: 8px; font-size: 17px; }
+.mots li::before { content: counter(mot); width: 20px; text-align: right; font-size: 13px; font-weight: 700; color: var(--gris); }
+.mots b { font-family: 'Bricolage Grotesque', Inter, sans-serif; letter-spacing: .2px; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; min-height: 0; }
+.puce { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--encre); background: transparent; color: var(--encre); font: 700 15px Inter, sans-serif; }
+.saisie-mots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: column; grid-template-rows: repeat(6, auto); gap: 8px; }
+.saisie-mots label { min-width: 0; display: flex; align-items: center; gap: 6px; height: 44px; border-radius: 10px; background: var(--carte); box-shadow: var(--ombre-btn); padding: 0 8px; }
+.saisie-mots label span { width: 18px; text-align: right; font-size: 12px; font-weight: 700; color: var(--gris); flex: none; }
+.saisie-mots input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--encre); font: 700 15px Inter, sans-serif; height: 40px; padding: 0; }
+.saisie-mots label.faux { box-shadow: 0 0 0 2px var(--echec); }
+.saisie-mots label.bon span { color: var(--ok-texte, var(--encre)); }
+.carte.fichier-carte { flex-direction: row; align-items: center; gap: 12px; }
+.fichier-carte .ico { width: 40px; height: 40px; border-radius: 10px; background: var(--action); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+.lignes-csv { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.lignes-csv span { padding: 5px 2px; }
+@media print {
+  body * { visibility: hidden; }
+  .mots, .mots * { visibility: visible; }
+  .mots { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; }
+}
+.btn.petit-principal { width: auto; height: 40px; min-height: 40px; padding: 0 14px; font-size: 14px; flex: none; }
+.saisie-mots input:focus { outline: none; }
+.saisie-mots label:focus-within { box-shadow: 0 0 0 2px var(--action); }

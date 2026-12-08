@@ -12,6 +12,8 @@ import { nouvelId } from './noyau/ids.js';
 import { demarrer } from './ecrans/ouverture.js';
 import { afficherVerrou } from './ecrans/verrou.js';
 import { afficherPrincipal } from './ecrans/principal.js';
+import { chargerEtat, integrer } from './ecrans/sauvegarde.js';
+import { creerCle } from './ecrans/secours.js';
 
 const REVERROUILLAGE_MS = 5 * 60 * 1000;
 const racine = /** @type {HTMLElement} */ (document.getElementById('app'));
@@ -23,6 +25,7 @@ const actions = {
 
 async function principal() {
   await chargerSession();
+  await chargerEtat();
   // Séance oubliée : arrêtée d'office 3 h après le dernier passage, à l'heure de ce passage (8/12/2026).
   const s = seanceEnCours();
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
@@ -33,13 +36,21 @@ async function principal() {
 async function lancer() {
   theme.appliquer(await theme.lire());
   if (await coffre.etat() === 'neuf') {
-    await demarrer(racine, async (prenom) => {
+    await demarrer(racine, async (prenom, restaure) => {
+      await demanderPersistance();
+      if (restaure) {
+        // nouveau téléphone : la sauvegarde ouverte devient le carnet (Q16)
+        fixerCarnet('');
+        await integrer(restaure.contenu, restaure.entropie, { neuf: true });
+        principal();
+        return;
+      }
       const carnet = nouvelId();
       await ecrireMeta('carnet', carnet);
       fixerCarnet(carnet);
       await ajouter('profil', { prenom, role: 'grimpeur' });
-      await demanderPersistance();
-      principal();
+      // clé de secours proposée tout de suite, jamais bloquante (rappel sur Aujourd'hui sinon)
+      creerCle(racine, { retour: principal, fini: principal, plusTard: principal });
     });
     return;
   }

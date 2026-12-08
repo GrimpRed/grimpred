@@ -6,15 +6,29 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as passkey from '../adaptateurs/passkey.js';
 import { pave } from './pave.js';
+import { ouvrirSauvegarde, ecranResume } from './sauvegarde.js';
 
 /**
  * @param {HTMLElement} racine
- * @param {(prenom: string) => Promise<void>} fini  appelé quand le coffre est créé et ouvert
+ * @param {(prenom: string, restaure?: {contenu: import('../noyau/sauvegarde.js').Contenu, entropie: Uint8Array<ArrayBuffer>}) => Promise<void>} fini
+ *   appelé quand le coffre est créé et ouvert (avec la sauvegarde ouverte, si on restaure)
  */
 export async function demarrer(racine, fini) {
   const faceidPossible = await passkey.disponible();
   /** @type {{prenom: string, mode: import('../stockage/coffre.js').ModeOuverture}} */
   const choix = { prenom: '', mode: faceidPossible ? 'faceid' : 'code' };
+  /** @type {{contenu: import('../noyau/sauvegarde.js').Contenu, entropie: Uint8Array<ArrayBuffer>}|undefined} */
+  let restaure;
+
+  const restaurer = () => ouvrirSauvegarde(racine, {
+    titre: T.restaurer.titre, retour: bienvenue,
+    ouvert: (contenu, entropie) => {
+      restaure = { contenu, entropie };
+      const profil = contenu.elements.find(e => e.type === 'profil' && e.carnet === contenu.carnet && e.champs.supprime?.v !== true);
+      choix.prenom = String(profil?.champs.prenom?.v ?? '');
+      ecranResume(racine, contenu, { titre: T.restaurer.ouverte, texte: T.restaurer.choisirOuverture, bouton: T.restaurer.continuer, suite: comment, retour: () => { restaure = undefined; bienvenue(); } });
+    }
+  });
 
   const bienvenue = () => {
     const champ = /** @type {HTMLInputElement} */ (h('input', { type: 'text', autocomplete: 'given-name', maxlength: 40, value: choix.prenom }));
@@ -26,7 +40,8 @@ export async function demarrer(racine, fini) {
         h('label.champ', T.bienvenue.prenom, champ)),
       h('div.bas',
         h('button.btn.principal', { on: { click: suite } }, T.bienvenue.continuer),
-        h('button.btn.moyen', { on: { click: () => { choix.prenom = ''; comment(); } } }, T.bienvenue.passer))));
+        h('button.btn.moyen', { on: { click: () => { choix.prenom = ''; comment(); } } }, T.bienvenue.passer),
+        h('button.btn.moyen', { style: 'border-color:transparent;color:var(--action-texte)', on: { click: restaurer } }, T.restaurer.jaiUne))));
   };
 
   const comment = () => {
@@ -36,7 +51,7 @@ export async function demarrer(racine, fini) {
       on: { click: () => { choix.mode = m; comment(); } }
     }, h('span.rond'), h('span.txt', h('b', txt[0]), h('span', txt[1])));
     afficher(racine, h('section.ecran',
-      h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: bienvenue } }, '‹'), h('h1', T.choix.titre)),
+      h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: () => { restaure = undefined; bienvenue(); } } }, '‹'), h('h1', T.choix.titre)),
       h('div.contenu', { role: 'radiogroup', 'aria-label': T.choix.titre },
         h('p.aide', T.choix.aide),
         carte('faceid', T.choix.faceid, !faceidPossible),
@@ -91,7 +106,7 @@ export async function demarrer(racine, fini) {
       if (!prf) mode = 'code';   // Face ID refusé ou impossible : le code suffit.
     }
     await coffre.creer({ mode, code, prf: prf ?? undefined });
-    await fini(choix.prenom);
+    await fini(choix.prenom, restaure);
   };
 
   bienvenue();

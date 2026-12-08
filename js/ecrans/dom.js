@@ -77,7 +77,8 @@ export const PICTOS = {
   alerte: 'M12 3l10 18H2zM12 10v5M12 18v.5',
   cadenas: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   faceid: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9v1.5M15 9v1.5M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0',
-  douleur: 'M13 2L5 14h6l-1 8 8-12h-6z'
+  douleur: 'M13 2L5 14h6l-1 8 8-12h-6z',
+  sauvegarde: 'M12 3v12M7 10l5 5 5-5M4 19h16'
 };
 
 /**

@@ -12,6 +12,7 @@ import * as coffre from '../stockage/coffre.js';
 import { monCarnet, seanceEnCours, ajouter } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { duree, hm, lundi, niveauConsolide, JOUR } from '../noyau/calculs.js';
+import { lignesRappel } from './sauvegarde.js';
 
 /** @typedef {'aujourdhui'|'journal'|'salles'} Onglet */
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -106,6 +107,7 @@ function vueAujourdhui(racine, options, ouvrirSeance, ouvrirBilan, revenir) {
     h('header.entete', h('h1.grand', A.titre), h('button.icone', { 'aria-label': T.reglages.titre, on: { click: options } }, '⋯')),
     h('div.contenu',
       ligneDouleur,
+      ...lignesRappel(racine, revenir),
       aCompleter.length > 0 && h('button.carte-lien.rappel-ligne', { on: { click: () => ouvrirBilan(aCompleter[0].id) } },
         picto(PICTOS.alerte, { taille: 18 }), h('b', { style: 'flex:1' }, A.aRegler(aCompleter.length)), h('span.petit', A.bilanDe(dateCourte(aCompleter[0])))),
       h('section.carte', h('h2', A.semaine, h('span.petit', A.semaineResume(cetteSemaine.length, hm(total)))), h('div.semaine', ...jours)),

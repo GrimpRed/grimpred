@@ -4,6 +4,7 @@
 
 import * as C from './crypto.js';
 import * as B from './base.js';
+import { fusionnerElement } from '../noyau/fusion.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'faceid'|'code'|'sans'} ModeOuverture */
@@ -144,4 +145,58 @@ export function trouver(id) { return elements.get(id); }
 export async function toutEffacer() {
   fermer();
   await B.effacerTout();
+}
+
+/** Tous les éléments, suppressions comprises (sauvegarde, export). */
+export function tous() { return [...elements.values()]; }
+
+/**
+ * Ajoute des éléments reçus (sauvegarde, plus tard un échange) par fusion
+ * champ par champ (D3, Q16) : rien n'est effacé.
+ * @param {Element[]} recus
+ * @returns {Promise<number>} nombre d'éléments écrits
+ */
+export async function importer(recus) {
+  let n = 0;
+  for (const e of recus) {
+    const deja = elements.get(e.id);
+    const f = deja ? fusionnerElement(deja, e) : e;
+    if (deja && JSON.stringify(f) === JSON.stringify(deja)) continue;
+    await enregistrer(f);
+    n++;
+  }
+  return n;
+}
+
+// Secret gardé sur le téléphone, chiffré par la clé principale (clé de secours, Q15).
+/**
+ * @typedef {{iv: Uint8Array<ArrayBuffer>, ct: Uint8Array<ArrayBuffer>, cree: number, verifiee: number}} MetaSecours
+ */
+
+/** @returns {Promise<MetaSecours|undefined>} */
+export async function metaSecours() { return B.lireMeta('secours'); }
+
+/**
+ * Garde l'entropie de la clé de secours (16 octets), chiffrée.
+ * @param {Uint8Array<ArrayBuffer>} entropie
+ * @param {{verifiee?: number}} [o]
+ */
+export async function garderSecours(entropie, o = {}) {
+  if (!cle) throw new Error('coffre fermé');
+  const c = await C.chiffrerOctets(cle, entropie, new TextEncoder().encode('meta:secours'));
+  await B.ecrireMeta('secours', /** @type {MetaSecours} */ ({ ...c, cree: Date.now(), verifiee: o.verifiee ?? 0 }));
+}
+
+/** Marque la clé de secours comme vérifiée (3 mots retapés). */
+export async function secoursVerifiee() {
+  const m = await metaSecours();
+  if (m) await B.ecrireMeta('secours', { ...m, verifiee: Date.now() });
+}
+
+/** @returns {Promise<Uint8Array<ArrayBuffer>|null>} */
+export async function lireSecours() {
+  if (!cle) throw new Error('coffre fermé');
+  const m = await metaSecours();
+  if (!m) return null;
+  return C.dechiffrerOctets(cle, m, new TextEncoder().encode('meta:secours'));
 }
