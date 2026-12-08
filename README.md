@@ -4,7 +4,7 @@ Suivi d'escalade pour grimpeurs et coachs. Tout reste sur le téléphone, chiffr
 
 ## Contenu
 
-- `app/` : l'app elle-même (ce qui est publié). Aucune bibliothèque : HTML, CSS et JavaScript seulement, plus les polices Inter et Bricolage Grotesque (licence OFL, dans `app/polices/`).
+- `app/` : l'app elle-même (ce qui est publié). Aucune bibliothèque : HTML, CSS et JavaScript seulement, plus les polices Inter et Bricolage Grotesque (licence OFL, dans `app/polices/`) et la liste française de mots BIP-39 pour la clé de secours (licence MIT, `app/js/noyau/LICENCE-liste-mots.txt`).
   - `js/noyau/` : modèle de données, identifiants, fusion (sans DOM).
   - `js/stockage/` : chiffrement (WebCrypto) et IndexedDB.
   - `js/adaptateurs/` : ce qui touche au téléphone (Face ID, thème). À remplacer seul pour une app native.
