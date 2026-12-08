@@ -1,0 +1,65 @@
+// Démarrage : thème, service worker, puis ouverture (premier lancement),
+// déverrouillage ou écran principal. Reverrouille après 5 min hors de l'app,
+// jamais pendant une séance (D2).
+
+import * as coffre from './stockage/coffre.js';
+import { demanderPersistance, ecrireMeta } from './stockage/base.js';
+import * as theme from './adaptateurs/theme.js';
+import { chargerSession, fixerCarnet, ajouter, changer, seanceEnCours } from './session.js';
+import { finAutomatique } from './noyau/calculs.js';
+import { passagesDe } from './ecrans/seance.js';
+import { nouvelId } from './noyau/ids.js';
+import { demarrer } from './ecrans/ouverture.js';
+import { afficherVerrou } from './ecrans/verrou.js';
+import { afficherPrincipal } from './ecrans/principal.js';
+
+const REVERROUILLAGE_MS = 5 * 60 * 1000;
+const racine = /** @type {HTMLElement} */ (document.getElementById('app'));
+
+const actions = {
+  verrouiller: () => { coffre.fermer(); lancer(); },
+  effacer: async () => { await coffre.toutEffacer(); lancer(); }
+};
+
+async function principal() {
+  await chargerSession();
+  // Séance oubliée : arrêtée d'office 3 h après le dernier passage, à l'heure de ce passage (8/12/2026).
+  const s = seanceEnCours();
+  const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
+  if (s && fin !== null) await changer(s, { fin, finAuto: true });
+  afficherPrincipal(racine, 'aujourdhui', actions);
+}
+
+async function lancer() {
+  theme.appliquer(await theme.lire());
+  if (await coffre.etat() === 'neuf') {
+    await demarrer(racine, async (prenom) => {
+      const carnet = nouvelId();
+      await ecrireMeta('carnet', carnet);
+      fixerCarnet(carnet);
+      await ajouter('profil', { prenom, role: 'grimpeur' });
+      await demanderPersistance();
+      principal();
+    });
+    return;
+  }
+  const m = await coffre.meta();
+  if (m?.mode === 'sans' && await coffre.ouvrirSans()) { principal(); return; }
+  await afficherVerrou(racine, principal);
+}
+
+let cacheDepuis = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { cacheDepuis = Date.now(); return; }
+  const m = await coffre.meta();
+  if (coffre.estOuvert() && m && m.mode !== 'sans' && !seanceEnCours() && Date.now() - cacheDepuis > REVERROUILLAGE_MS) {
+    actions.verrouiller();
+  }
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', async () => theme.appliquer(await theme.lire()));
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+lancer();

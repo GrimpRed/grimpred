@@ -1,0 +1,337 @@
+// Salles (décisions du 8/12/2026) : liste, nouvelle salle (modèle d'échelle),
+// fiche (Blocs · Voies, échelle, secteurs facultatifs, tuiles 5 par ligne,
+// « + bloc », démontés repliés), échelle et équivalences, nouveau bloc, fiche
+// d'un bloc, partage et réception d'une salle en fichier non chiffré.
+
+import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
+import { T } from '../textes.js';
+import * as coffre from '../stockage/coffre.js';
+import { ajouter, changer, monCarnet } from '../session.js';
+import { lire } from '../noyau/modele.js';
+import { fusionnerElement } from '../noyau/fusion.js';
+import { MODELES, niveauxDuModele, COMMUNE, COULEURS, INCLINAISONS, estCommune } from '../noyau/echelles.js';
+import { exporterSalle, lireSalle } from '../noyau/partageSalle.js';
+import * as fichiers from '../adaptateurs/fichiers.js';
+import { tuile, nomDuBloc } from './tuile.js';
+
+/** @typedef {import('../noyau/modele.js').Element} Element */
+/** @typedef {import('../noyau/echelles.js').Discipline} Discipline */
+/** @typedef {import('../noyau/echelles.js').Niveau} Niveau */
+
+const S = T.salles;
+
+/** @param {Element} salle @returns {Discipline[]} */
+export const disciplinesDe = (salle) => lire(salle, 'disciplines', /** @type {Discipline[]} */ (['bloc']));
+/** @param {Element} salle @param {Discipline} d @returns {Niveau[]} */
+export const echelleDe = (salle, d) => lire(salle, 'echelles', /** @type {Record<string, Niveau[]>} */ ({}))[d] ?? [];
+/** @param {string} idSalle */
+export const blocsDe = (idSalle) => coffre.liste('bloc').filter(b => lire(b, 'salle') === idSalle);
+/** @param {string} idSalle @param {Discipline} d */
+export const secteursDe = (idSalle, d) => coffre.liste('secteur').filter(s => lire(s, 'salle') === idSalle && lire(s, 'discipline') === d)
+  .sort((a, b) => Number(lire(a, 'ordre', 0)) - Number(lire(b, 'ordre', 0)));
+
+/** @param {Discipline} d */
+const pilule = (d) => h('span.pilule', { class: d }, picto(PICTOS[d], { taille: 13, trait: 2.2 }), d === 'bloc' ? 'Bloc' : 'Voie');
+
+/**
+ * Contenu de l'onglet Salles.
+ * @param {HTMLElement} racine
+ * @param {() => void} revenir  réaffiche l'onglet
+ * @returns {HTMLElement[]}
+ */
+export function ongletSalles(racine, revenir) {
+  const salles = coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr'));
+  const recevoir = async () => {
+    const texte = await fichiers.choisir();
+    if (!texte) return;
+    try {
+      const els = lireSalle(texte);
+      for (const e of els) {
+        const deja = coffre.trouver(e.id);
+        await coffre.enregistrer(deja ? fusionnerElement(deja, e) : e);
+      }
+      message(S.recue(String(lire(/** @type {Element} */ (els.find(e => e.type === 'salle')), 'nom', ''))));
+      revenir();
+    } catch (e) { message(S.fichierRefuse); }
+  };
+  return [
+    h('header.entete', h('h1.grand', S.titre)),
+    h('div.contenu',
+      salles.length === 0 && h('div.vide', picto(PICTOS.salles, { taille: 28 }), h('strong', S.vide), h('span', S.aide)),
+      ...salles.map(s => {
+        const ds = disciplinesDe(s);
+        const nb = blocsDe(s.id).filter(b => !lire(b, 'archive', false)).length;
+        const ech = ds.map(d => { const e = echelleDe(s, d); return estCommune(e) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${e[0]?.n ?? ''} à ${e[e.length - 1]?.n ?? ''}`; }).join(' · ');
+        return h('button.carte-lien', { on: { click: () => ficheSalle(racine, s.id, revenir) } },
+          h('span.corps', h('b', { style: 'font-size:16px' }, String(lire(s, 'nom', ''))), h('span.rangee', { style: 'gap:6px' }, ...ds.map(pilule)), h('span.petit', `${ech} · ${S.nbBlocs(nb)}`)),
+          h('span.fleche', '›'));
+      }),
+      h('div.rangee',
+        h('button.btn.ajout.moyen', { on: { click: () => nouvelleSalle(racine, revenir) } }, S.ajouter),
+        h('button.btn.moyen', { on: { click: recevoir } }, S.recevoir)),
+      h('p.petit', S.partageAide))
+  ];
+}
+
+/**
+ * @param {HTMLElement} racine
+ * @param {() => void} retour
+ */
+function nouvelleSalle(racine, retour) {
+  /** @type {{nom: string, disciplines: Set<Discipline>, modele: Record<Discipline, import('../noyau/echelles.js').Modele>}} */
+  const etat = { nom: '', disciplines: new Set(['bloc']), modele: { bloc: 'niveaux', voie: 'francaise' } };
+  const err = h('p.erreur', { role: 'alert' });
+  const champNom = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 40, autocomplete: 'off', on: { input: () => { err.textContent = ''; } } }));
+  const zoneModeles = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
+
+  const dessinerModeles = () => {
+    zoneModeles.replaceChildren(...[...etat.disciplines].map(d => {
+      const sel = /** @type {HTMLSelectElement} */ (h('select.choix-liste', { 'aria-label': S.modeleDe(d), on: { change: (/** @type {Event} */ e) => { etat.modele[d] = /** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value); } } },
+        ...Object.entries(MODELES).filter(([, m]) => /** @type {readonly string[]} */ (m.disciplines).includes(d)).map(([k, m]) => h('option', { value: k, selected: etat.modele[d] === k }, m.nom))));
+      return h('label.champ', S.modeleDe(d), sel);
+    }));
+  };
+  /** @param {Discipline} d */
+  const boite = (d) => h('button.boite', { 'aria-pressed': String(etat.disciplines.has(d)), on: { click: (/** @type {Event} */ e) => {
+    if (etat.disciplines.has(d) && etat.disciplines.size > 1) etat.disciplines.delete(d); else etat.disciplines.add(d);
+    /** @type {HTMLElement} */ (e.currentTarget).setAttribute('aria-pressed', String(etat.disciplines.has(d)));
+    dessinerModeles();
+  } } }, picto(PICTOS[d], { taille: 18 }), d === 'bloc' ? 'Bloc' : 'Voie');
+
+  const creer = async () => {
+    const nom = champNom.value.trim();
+    if (!nom) { err.textContent = S.nomManquant; champNom.focus(); return; }
+    /** @type {Record<string, Niveau[]>} */
+    const echelles = {};
+    for (const d of etat.disciplines) echelles[d] = niveauxDuModele(etat.modele[d], d);
+    const s = await ajouter('salle', { nom, disciplines: [...etat.disciplines], echelles });
+    ficheSalle(racine, s.id, retour);
+  };
+
+  dessinerModeles();
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.nouvelle)),
+    h('div.contenu',
+      h('label.champ', S.nom, champNom), err,
+      h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', S.disciplines), h('div.boites', { style: 'grid-template-columns:1fr 1fr' }, boite('bloc'), boite('voie'))),
+      zoneModeles,
+      h('p.petit', S.modeleAide)),
+    h('div.bas', h('button.btn.principal', { on: { click: creer } }, S.creer))));
+  champNom.focus();
+}
+
+/**
+ * Fiche d'une salle.
+ * @param {HTMLElement} racine
+ * @param {string} id
+ * @param {() => void} retour
+ * @param {{discipline?: Discipline, secteur?: string, demontes?: boolean}} [vue]
+ */
+export function ficheSalle(racine, id, retour, vue = {}) {
+  const salle = coffre.trouver(id);
+  if (!salle) { retour(); return; }
+  const ds = disciplinesDe(salle);
+  const d = vue.discipline && ds.includes(vue.discipline) ? vue.discipline : ds[0];
+  const echelle = echelleDe(salle, d);
+  const secteurs = secteursDe(id, d);
+  const secteur = vue.secteur && secteurs.some(s => s.id === vue.secteur) ? vue.secteur : '';
+  const ici = (/** @type {Partial<typeof vue>} */ v) => ficheSalle(racine, id, retour, { discipline: d, secteur, demontes: vue.demontes, ...v });
+  const tous = blocsDe(id).filter(b => lire(b, 'discipline', 'bloc') === d);
+  const visibles = tous.filter(b => !lire(b, 'archive', false) && (!secteur || lire(b, 'secteur', '') === secteur))
+    .sort((a, b) => echelle.findIndex(x => x.n === lire(a, 'niveau')) - echelle.findIndex(x => x.n === lire(b, 'niveau')));
+  const demontes = tous.filter(b => lire(b, 'archive', false));
+
+  const options = () => panneau(String(lire(salle, 'nom', '')), fermer => [
+    h('button.btn.moyen', { on: { click: () => { fermer(); renommer(); } } }, S.renommer),
+    h('button.btn.moyen', { on: { click: () => { fermer(); ajouterSecteur(); } } }, S.ajouterSecteur),
+    h('button.btn.danger.moyen', { on: { click: () => { fermer(); retirer(); } } }, S.retirer)
+  ]);
+  const renommer = () => panneau(S.renommer, fermer => {
+    const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 40, value: String(lire(salle, 'nom', '')) }));
+    return [h('label.champ', S.nom, c), h('button.btn.principal', { on: { click: async () => { if (c.value.trim()) { await changer(salle, { nom: c.value.trim() }); fermer(); ici({}); } } } }, T.enregistrer)];
+  });
+  const ajouterSecteur = () => panneau(S.ajouterSecteur, fermer => {
+    const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 20, placeholder: `S${secteurs.length + 1}` }));
+    return [h('label.champ', S.nomSecteur, c), h('button.btn.principal', { on: { click: async () => {
+      const s = await ajouter('secteur', { salle: id, discipline: d, nom: c.value.trim() || `S${secteurs.length + 1}`, ordre: secteurs.length });
+      fermer(); ici({ secteur: s.id });
+    } } }, S.creer)];
+  });
+  const retirer = () => panneau(S.retirer, fermer => [
+    h('p', { style: 'margin:0' }, S.retirerAide),
+    h('button.btn.danger', { on: { click: async () => { await changer(salle, { supprime: true }); fermer(); retour(); } } }, S.retirerOui)
+  ]);
+  const partager = async () => {
+    const texte = exporterSalle(salle, coffre.liste('secteur').filter(s => lire(s, 'salle') === id), blocsDe(id).filter(b => !lire(b, 'archive', false)));
+    const nom = String(lire(salle, 'nom', 'salle')).normalize('NFD').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-') || 'salle';
+    const r = await fichiers.partager(`${nom}.grimpred-salle.json`, texte);
+    if (r === 'telecharge') message(S.fichierPret);
+  };
+
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', String(lire(salle, 'nom', ''))), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
+    h('div.contenu',
+      ds.length > 1 && h('div.segments', { role: 'group', 'aria-label': S.disciplines },
+        ...ds.map(x => h('button', { 'aria-pressed': String(x === d), on: { click: () => ici({ discipline: x, secteur: '' }) } }, x === 'bloc' ? 'Blocs' : 'Voies'))),
+      h('button.carte-lien', { style: 'padding:10px 14px', on: { click: () => ecranEchelle(racine, id, d, () => ici({})) } },
+        h('span.corps', { style: 'gap:2px' }, h('b', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`)),
+          !estCommune(echelle) && h('span.petit', echelle.slice(0, 5).map(x => `${x.n} ≈ ${x.eq}`).join(' · ') + ' …')),
+        h('span.fleche', '›')),
+      secteurs.length > 0 && h('div.segments', { role: 'group', 'aria-label': S.secteurs, style: 'overflow-x:auto' },
+        h('button', { 'aria-pressed': String(!secteur), on: { click: () => ici({ secteur: '' }) } }, S.tout),
+        ...secteurs.map(s => h('button', { 'aria-pressed': String(s.id === secteur), on: { click: () => ici({ secteur: s.id }) } }, String(lire(s, 'nom', ''))))),
+      h('div.grille',
+        ...visibles.map(b => tuile(b, echelle, { onclick: () => ficheBloc(racine, b.id, () => ici({})) })),
+        h('button.tuile-ajout', { on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.plusBloc : S.plusVoie)),
+      visibles.length === 0 && h('p.petit', d === 'bloc' ? S.aucunBloc : S.aucuneVoie),
+      demontes.length > 0 && h('div.repli', vue.demontes ? { 'open-repli': '' } : {},
+        h('button.tete', { 'aria-expanded': String(!!vue.demontes), on: { click: () => ici({ demontes: !vue.demontes }) } },
+          h('span', { style: 'color:var(--gris)' }, vue.demontes ? '▾' : '▸'), h('span', { style: 'flex:1' }, S.demontes), h('span.resume', S.historiqueGarde(demontes.length))),
+        vue.demontes && h('div.corps-repli', h('div.grille', ...demontes.map(b => tuile(b, echelle, { onclick: () => ficheBloc(racine, b.id, () => ici({})) })))))),
+    h('div.bas.rangee',
+      h('button.btn', { on: { click: partager } }, S.partager),
+      h('button.btn.ajout', { on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.plusBlocBtn : S.plusVoieBtn))));
+}
+
+/**
+ * Échelle d'une salle : niveaux et équivalences.
+ * @param {HTMLElement} racine
+ * @param {string} id
+ * @param {Discipline} d
+ * @param {() => void} retour
+ */
+function ecranEchelle(racine, id, d, retour) {
+  const salle = /** @type {Element} */ (coffre.trouver(id));
+  /** @type {Niveau[]} */
+  const niveaux = echelleDe(salle, d).map(x => ({ ...x }));
+  const enregistrer = async () => {
+    const echelles = { ...lire(salle, 'echelles', {}), [d]: niveaux.filter(x => x.n.trim()) };
+    await changer(salle, { echelles });
+    retour();
+  };
+  const dessiner = () => {
+    liste.replaceChildren(...niveaux.map((x, i) => h('div.niveau-ligne',
+      h('input', { type: 'text', value: x.n, maxlength: 10, 'aria-label': S.niveauN(i + 1), style: 'width:70px;height:36px;border-radius:9px;border:1.5px solid var(--encre);background:transparent;padding:0 8px;font:800 17px var(--chiffres);color:var(--encre)',
+        on: { input: (/** @type {Event} */ e) => { x.n = /** @type {HTMLInputElement} */ (e.target).value.trim(); } } }),
+      h('span', { style: 'flex:1;color:var(--gris)' }, '≈'),
+      h('select.choix-liste', { 'aria-label': S.equivalenceDe(x.n), on: { change: (/** @type {Event} */ e) => { x.eq = /** @type {HTMLSelectElement} */ (e.target).value; } } },
+        ...COMMUNE[d].map(c => h('option', { value: c, selected: c === x.eq }, c))),
+      h('button.btn.petit-btn', { 'aria-label': S.retirerNiveau(x.n), style: 'border-width:1px;border-color:var(--trait)', on: { click: () => { niveaux.splice(i, 1); dessiner(); } } }, '×'))));
+  };
+  const liste = h('section.lignes');
+  const modele = /** @type {HTMLSelectElement} */ (h('select.choix-liste', { 'aria-label': S.modele, on: { change: (/** @type {Event} */ e) => {
+    const v = /** @type {HTMLSelectElement} */ (e.target).value;
+    if (!v) return;
+    niveaux.splice(0, niveaux.length, ...niveauxDuModele(/** @type {any} */ (v), d));
+    dessiner();
+  } } }, h('option', { value: '' }, S.partirModele),
+  ...Object.entries(MODELES).filter(([, m]) => /** @type {readonly string[]} */ (m.disciplines).includes(d)).map(([k, m]) => h('option', { value: k }, m.nom))));
+  dessiner();
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.echelleTitre(d))),
+    h('div.contenu',
+      h('p.aide', S.echelleAide(d === 'bloc' ? 'Fontainebleau' : 'française')),
+      modele, liste,
+      h('button.btn.ajout.moyen', { on: { click: () => { const der = niveaux[niveaux.length - 1]; niveaux.push({ n: '', eq: der?.eq ?? COMMUNE[d][0] }); dessiner(); /** @type {HTMLInputElement|null} */ (liste.querySelector('.niveau-ligne:last-child input'))?.focus(); } } }, S.plusNiveau)),
+    h('div.bas', h('button.btn.principal', { on: { click: enregistrer } }, T.enregistrer))));
+}
+
+/**
+ * Panneau « Nouveau bloc » (ou modifier un bloc existant).
+ * @param {{salle: Element, discipline: Discipline, secteur?: string, bloc?: Element}} o
+ * @param {(bloc: Element) => void} fini
+ */
+export function panneauBloc(o, fini) {
+  const echelle = echelleDe(o.salle, o.discipline);
+  const secteurs = secteursDe(o.salle.id, o.discipline);
+  const b = o.bloc;
+  const etat = {
+    couleur: b ? String(lire(b, 'couleur', 'rose')) : 'rose',
+    niveau: b ? String(lire(b, 'niveau', '')) : (echelle[Math.floor(echelle.length / 2)]?.n ?? ''),
+    inclinaison: b ? String(lire(b, 'inclinaison', 'vertical')) : 'vertical',
+    secteur: b ? String(lire(b, 'secteur', '')) : (o.secteur ?? '')
+  };
+  /**
+   * @param {HTMLElement} conteneur
+   * @param {string} cle
+   */
+  const basculer = (conteneur, cle) => (/** @type {Event} */ e) => {
+    const bouton = /** @type {HTMLElement} */ (e.currentTarget);
+    /** @type {any} */ (etat)[cle] = bouton.dataset.v;
+    conteneur.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(x === bouton)));
+  };
+  const zCouleurs = h('div.boites', { role: 'group', 'aria-label': S.couleur, style: 'grid-template-columns:repeat(9,1fr)' });
+  zCouleurs.append(...Object.entries(COULEURS).map(([k, c]) => h('button.pastille-couleur', { class: k === 'blanc' ? 'claire' : '', 'data-v': k, 'aria-label': c.nom, 'aria-pressed': String(etat.couleur === k), style: `background:${c.fond}`, on: { click: basculer(zCouleurs, 'couleur') } })));
+  const zNiveaux = h('div.boites', { role: 'group', 'aria-label': S.niveau, style: `grid-template-columns:repeat(${Math.min(echelle.length, 9)},1fr)` });
+  zNiveaux.append(...echelle.map(x => h('button.boite', { 'data-v': x.n, 'aria-pressed': String(etat.niveau === x.n), on: { click: basculer(zNiveaux, 'niveau') } }, x.n)));
+  const zIncl = h('div.boites', { role: 'group', 'aria-label': S.inclinaison, style: 'grid-template-columns:repeat(4,1fr)' });
+  zIncl.append(...Object.entries(INCLINAISONS).map(([k, x]) => h('button.boite', { 'data-v': k, 'aria-pressed': String(etat.inclinaison === k), on: { click: basculer(zIncl, 'inclinaison') } }, x.nom)));
+  const champNom = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 30, value: b ? String(lire(b, 'nom', '')) : '' }));
+  const champCouloir = /** @type {HTMLInputElement} */ (h('input', { type: 'text', inputmode: 'numeric', maxlength: 4, value: b ? String(lire(b, 'couloir', '')) : '' }));
+  const selSecteur = /** @type {HTMLSelectElement} */ (h('select.choix-liste', { 'aria-label': S.secteur, on: { change: (/** @type {Event} */ e) => { etat.secteur = /** @type {HTMLSelectElement} */ (e.target).value; } } },
+    h('option', { value: '' }, S.sansSecteur), ...secteurs.map(s => h('option', { value: s.id, selected: s.id === etat.secteur }, String(lire(s, 'nom', ''))))));
+
+  panneau(b ? S.modifierBloc(o.discipline) : S.nouveauBloc(o.discipline), fermer => [
+    h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', S.couleur), zCouleurs),
+    h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', S.niveau), zNiveaux),
+    h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', S.inclinaison), zIncl),
+    secteurs.length > 0 && selSecteur,
+    o.discipline === 'voie' && h('label.champ', S.couloir, champCouloir),
+    h('label.champ', S.nomFacultatif, champNom),
+    h('button.btn.principal', { on: { click: async () => {
+      const valeurs = { ...etat, nom: champNom.value.trim(), couloir: o.discipline === 'voie' ? champCouloir.value.trim() : '' };
+      const el = b ? await changer(b, valeurs) : await ajouter('bloc', { salle: o.salle.id, discipline: o.discipline, monte: Date.now(), archive: false, ...valeurs });
+      fermer(); fini(el);
+    } } }, b ? T.enregistrer : S.creerBloc(o.discipline))
+  ]);
+}
+
+/**
+ * Fiche d'un bloc.
+ * @param {HTMLElement} racine
+ * @param {string} id
+ * @param {() => void} retour
+ */
+export function ficheBloc(racine, id, retour) {
+  const bloc = coffre.trouver(id);
+  if (!bloc) { retour(); return; }
+  const salle = /** @type {Element} */ (coffre.trouver(String(lire(bloc, 'salle'))));
+  const d = /** @type {Discipline} */ (lire(bloc, 'discipline', 'bloc'));
+  const sect = coffre.trouver(String(lire(bloc, 'secteur', '')));
+  const archive = lire(bloc, 'archive', false);
+  const monte = new Date(Number(lire(bloc, 'monte', 0))).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long' });
+  const ici = () => ficheBloc(racine, id, retour);
+  const essais = coffre.liste('passage').filter(p => lire(p, 'bloc') === id && p.carnet === monCarnet()).sort((a, b) => Number(lire(b, 'heure', 0)) - Number(lire(a, 'heure', 0)));
+  const premierOk = [...essais].reverse().find(p => lire(p, 'resultat') === 'ok');
+  const resumeEssais = S.resumeEssais(essais.length, premierOk ? new Date(Number(lire(premierOk, 'heure', 0))).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }) : '');
+  const projet = coffre.liste('projet').find(p => p.carnet === monCarnet() && lire(p, 'bloc') === id);
+  const projetActif = projet ? Boolean(lire(projet, 'actif', false)) : false;
+  const basculerProjet = async () => { if (projet) await changer(projet, { actif: !projetActif }); else await ajouter('projet', { bloc: id, actif: true }); ici(); };
+  const grande = tuile(bloc, echelleDe(salle, d), { taille: 'grande' });
+  grande.style.width = '80px'; grande.style.flex = 'none';
+  grande.setAttribute('tabindex', '-1');
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', nomDuBloc(bloc))),
+    h('div.contenu',
+      h('section.carte', { style: 'flex-direction:row;align-items:center;gap:14px' }, grande,
+        h('div', { style: 'flex:1;display:flex;flex-direction:column;gap:4px' },
+          h('b', { style: 'font-size:17px' }, String(lire(bloc, 'nom', '')) || nomDuBloc(bloc)),
+          h('span.petit', [String(lire(salle, 'nom', '')), sect ? String(lire(sect, 'nom', '')) : '', S.monteLe(monte)].filter(Boolean).join(' · ')),
+          h('button.btn.petit-btn', { style: 'align-self:flex-start;margin-top:4px', on: { click: () => panneauBloc({ salle, discipline: d, bloc }, ici) } }, '✎ ' + S.modifier))),
+      archive && h('p.aide', S.estDemonte),
+      h('button.carte-lien', { role: 'switch', 'aria-checked': String(projetActif), on: { click: basculerProjet } },
+        h('span.corps', { style: 'gap:2px' }, h('b', S.projet), h('span.petit', S.projetAide)),
+        h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(projetActif) })),
+      h('section.repli', { 'open-repli': '' },
+        h('div.tete', { style: 'min-height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, S.mesEssais), h('span.resume', resumeEssais)),
+        essais.length === 0 ? h('p.aide', { style: 'padding:12px 14px;margin:0' }, S.aucunEssai) :
+        h('div', ...essais.map(p => {
+          const r = String(lire(p, 'resultat', ''));
+          const note = r === 'echec' ? (T.bilan.causes[/** @type {keyof typeof T.bilan.causes} */ (lire(p, 'cause', ''))] ?? '') : (T.seance.ressentis[/** @type {keyof typeof T.seance.ressentis} */ (lire(p, 'ressenti', ''))] ?? '');
+          return h('div.niveau-ligne', { style: 'font-size:14px' },
+            h('span', { style: 'flex:1' }, new Date(Number(lire(p, 'heure', 0))).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' })),
+            h('span.petit', note),
+            h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
+        })))),
+    h('div.bas', h('button.btn', { on: { click: async () => { await changer(bloc, { archive: !archive }); message(archive ? S.remis : S.archive); retour(); } } }, archive ? S.remettre : S.demonter))));
+}
