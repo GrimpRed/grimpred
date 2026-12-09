@@ -48,6 +48,42 @@ export const T = {
   },
   attente: 'Un instant…',
   onglets: { aujourdhui: "Aujourd'hui", journal: 'Journal', progres: 'Progrès', salles: 'Salles' },
+  plan: {
+    titre: 'Mon programme', aucun: 'Aucun programme', aucunAide: 'Prévois tes séances : la séance du jour t\'attendra ici, avec ses étapes.',
+    creer: 'Créer un programme', nom: 'Nom du programme', nomExemple: 'ex. Bloc d\'hiver', debut: 'Début',
+    cetteSemaine: 'Cette semaine', semaineDu: (/** @type {string} */ d) => `Semaine du ${d}`, faites: (/** @type {number} */ f, /** @type {number} */ n) => `${f}/${n} faite${f > 1 ? 's' : ''}`,
+    sautees: (/** @type {number} */ n) => `${n} sautée${n > 1 ? 's' : ''}`,
+    statuts: { faite: 'faite', 'en-cours': 'en cours', aujourdhui: "aujourd'hui", sautee: 'sautée', avenir: 'à venir' },
+    plusPrevue: '+ Séance prévue', prevue: 'Séance prévue', modifierPrevue: 'Modifier la séance prévue', jour: 'Jour', titreSeance: 'Titre', titreExemple: 'ex. Force doigts',
+    consigne: 'Consigne (facultatif)', consigneExemple: 'ex. repos 3 min entre les essais', etapes: 'Étapes', etapesAide: 'une par ligne', etapesExemple: 'Échauffement 15 min\nBlocs du niveau\nÉtirements',
+    repeter: 'Répéter chaque semaine', fois: (/** @type {number} */ n) => n === 1 ? 'une seule fois' : `${n} semaines`,
+    enregistrer: 'Enregistrer', supprimer: 'Supprimer cette séance prévue', supprimee: 'Séance prévue supprimée.', titreManque: 'Donne-lui un titre.',
+    voirFaite: 'Voir la séance faite', nEtapes: (/** @type {number} */ n) => n ? `${n} étape${n > 1 ? 's' : ''}` : 'sans étapes',
+    options: 'Programme', renommer: 'Renommer', terminer: 'Terminer ce programme', terminerAide: 'Ses séances restent dans le journal ; les séances prévues à venir disparaissent d\'Aujourd\'hui.', termine: 'Programme terminé.',
+    nouveau: 'Nouveau programme',
+    // Aujourd'hui
+    duJour: 'Au programme aujourd\'hui', ensuite: (/** @type {string} */ j, /** @type {string} */ t) => `Ensuite : ${j} · ${t}`, rienAujourdhui: 'Rien de prévu aujourd\'hui.',
+    commencerPlan: '▶ Commencer', reprendrePlan: '▶ Reprendre', resumeSemaine: (/** @type {number} */ f, /** @type {number} */ n) => `cette semaine : ${f} sur ${n}`,
+    suivre: 'Suivre la séance prévue', libre: 'Séance libre',
+    // séance guidée
+    aFaire: 'À faire', aFaireN: (/** @type {number} */ f, /** @type {number} */ n) => `À faire · ${f}/${n}`, fait: '✓ Fait', plusTard: 'Plus tard', reprendre: 'Reprendre', remettre: 'Remettre',
+    etatsEtape: { fait: 'faite', plusTard: 'plus tard', aFaire: 'à faire' }, toutFait: 'Tout est fait.',
+    bilanEtapes: (/** @type {number} */ f, /** @type {number} */ n) => `Plan : ${f} étape${f > 1 ? 's' : ''} sur ${n}`, sauteesFin: (/** @type {number} */ n) => `${n} non faite${n > 1 ? 's' : ''}`
+  },
+  objectif: {
+    titre: 'Grand objectif', fixer: 'Fixer un grand objectif', fixerAide: 'Un but à long terme, découpé en jalons : l\'app suit tes passages et coche ce qui est atteint.',
+    jours: (/** @type {number} */ n) => n === 0 ? 'échéance passée' : `${n} jour${n > 1 ? 's' : ''}`, dIci: (/** @type {string} */ d) => `d'ici le ${d}`,
+    jalon: 'Jalon', jalonN: (/** @type {number} */ i, /** @type {number} */ n) => `Jalon ${i} sur ${n}`, jalons: 'Jalons', atteint: 'atteint', enCours: 'en cours', avenir: 'à venir',
+    tousAtteints: 'Tous les jalons sont atteints.', jalonAtteint: (/** @type {string} */ t) => `Jalon atteint : ${t}`,
+    critere: (/** @type {string} */ c, /** @type {number} */ n, /** @type {string} */ d, /** @type {string} */ incl) => `${c}${incl ? ' en ' + incl : ''} : ${n} ${d === 'voie' ? 'voie' : 'bloc'}${n > 1 ? 's' : ''}`,
+    avance: (/** @type {number} */ a, /** @type {number} */ b) => `${a} sur ${b}`, taux: (/** @type {number} */ t, /** @type {number} */ v) => `réussite ${t} % (visé ${v} %)`,
+    modifier: 'Modifier', enQuelquesMots: 'En quelques mots', titreExemple: 'ex. bloc 7 et voie 6b', echeance: 'D\'ici le',
+    buts: 'Ce qui dira que c\'est atteint', butsAide: 'sur les 4 dernières semaines, blocs ou voies différents',
+    plusCritere: '+ Critère', retirerCritere: 'Retirer', cote: 'Cote (ou plus dure)', nb: 'Nombre', inclinaison: 'Inclinaison', toutes: 'toutes', reussite: 'Réussite visée', aucune: 'aucune',
+    plusJalon: '+ Jalon', jalonTitre: 'Titre du jalon', jalonExemple: 'ex. bloc 5 consolidé', jalonDate: 'Date visée', retirerJalon: 'Retirer ce jalon',
+    retirer: 'Retirer l\'objectif', retirerAide: 'L\'objectif et ses jalons disparaissent ; tes séances restent.', retire: 'Objectif retiré.',
+    enregistrer: 'Enregistrer', titreManque: 'Donne-lui quelques mots.', dateManque: 'Choisis une date.', critereManque: 'Ajoute au moins un critère.'
+  },
   progres: {
     titre: 'Progrès', voirDetail: 'Voir le détail ›',
     niveau: 'Mon niveau', niveauDroite: 'consolidé · 4 semaines',

@@ -5,7 +5,9 @@ import { h, afficher, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import { afficherReglages } from './reglages.js';
 import { ongletSalles } from './salles.js';
-import { ongletJournal, montrerSemaine } from './journal.js';
+import { ongletJournal, montrerSemaine, seancePassee } from './journal.js';
+import { carteDuJour, ecranProgramme } from './programme.js';
+import { seanceDe } from '../noyau/plan.js';
 import { ongletProgres } from './progres.js';
 import { demarrerSeance, ecranSeance } from './seance.js';
 import { ecranBilan } from './bilan.js';
@@ -105,6 +107,8 @@ function vueAujourdhui(racine, options, ouvrirSeance, ouvrirBilan, revenir) {
       h('button.btn.moyen', { on: { click: () => repondre(0, true) } }, A.passee));
   })();
 
+  /** @returns {void} */
+  const programme = () => ecranProgramme(racine, revenir, id => seancePassee(racine, id, programme));
   const dateCourte = (/** @type {Element} */ s) => new Date(Number(lire(s, 'debut', 0))).toLocaleDateString('fr-BE', { weekday: 'long' });
   return [
     h('header.entete', h('h1.grand', A.titre), h('button.icone', { 'aria-label': T.reglages.titre, on: { click: options } }, '⋯')),
@@ -113,6 +117,8 @@ function vueAujourdhui(racine, options, ouvrirSeance, ouvrirBilan, revenir) {
       ...lignesRappel(racine, revenir),
       aCompleter.length > 0 && h('button.carte-lien.rappel-ligne', { on: { click: () => ouvrirBilan(aCompleter[0].id) } },
         picto(PICTOS.alerte, { taille: 18 }), h('b', { style: 'flex:1' }, A.aRegler(aCompleter.length)), h('span.petit', A.bilanDe(dateCourte(aCompleter[0])))),
+      carteDuJour(p => { const s = seanceDe(p, coffre.liste('seance')); if (s && !lire(s, 'fin', 0)) ouvrirSeance(s.id); else demarrerSeance(x => ouvrirSeance(x.id), p); }, programme)
+        ?? h('button.carte-lien', { on: { click: programme } }, picto(PICTOS.journal, { taille: 20 }), h('span.corps', h('b', T.plan.titre), h('span.petit', T.plan.aucun)), h('span.fleche', '›')),
       h('section.carte', h('h2', A.semaine, h('span.petit', A.semaineResume(cetteSemaine.length, hm(total)))), h('div.semaine', ...jours)),
       h('section.carte', h('h2', A.niveau), h('div.niveaux', ...niveaux))),
     h('div.commencer', h('button.btn.principal', { on: { click: () => enCours ? ouvrirSeance(enCours.id) : demarrerSeance(s => ouvrirSeance(s.id)) } }, enCours ? A.reprendre : A.commencer))

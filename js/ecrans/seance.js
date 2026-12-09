@@ -10,6 +10,8 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { duree, chrono } from '../noyau/calculs.js';
+import { duJour, seanceDe, etapesDe } from '../noyau/plan.js';
+import { prevues, ligneAFaire, prevueDe } from './programme.js';
 import { COULEURS } from '../noyau/echelles.js';
 import { tuile, nomDuBloc } from './tuile.js';
 import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc } from './salles.js';
@@ -25,24 +27,41 @@ const ACTIVITES = /** @type {const} */ (['bloc', 'voie', 'maison', 'course']);
 let minuterie;
 
 /**
- * Panneau « Nouvelle séance ».
+ * Panneau « Nouvelle séance ». Avec une séance prévue (v0.4), l'activité et la
+ * salle viennent du plan ; s'il y en a une aujourd'hui, on peut la suivre ou
+ * faire une séance libre.
  * @param {(seance: Element) => void} fini
+ * @param {Element} [prevueChoisie]
  */
-export function demarrerSeance(fini) {
+export function demarrerSeance(fini, prevueChoisie) {
   const profil = coffre.liste('profil').find(p => p.carnet === monCarnet());
   const salles = coffre.liste('salle');
+  const duJourListe = duJour(prevues(), coffre.liste('seance').filter(s => s.carnet === monCarnet())).aujourdhui.filter(p => !seanceDe(p, coffre.liste('seance')));
+  /** @type {{activite: Activite, salle: string, assurage: string, prevue: Element|undefined}} */
   const etat = {
     activite: /** @type {Activite} */ (profil ? lire(profil, 'discipline', 'bloc') : 'bloc'),
     salle: String(profil ? lire(profil, 'salle', '') : '') || salles[0]?.id || '',
-    assurage: 'moulinette'
+    assurage: 'moulinette',
+    prevue: prevueChoisie ?? duJourListe[0]
   };
+  const suivrePlan = (/** @type {Element|undefined} */ p) => {
+    etat.prevue = p;
+    if (p) { etat.activite = /** @type {Activite} */ (lire(p, 'activite', etat.activite)); if (lire(p, 'salle', '')) etat.salle = String(lire(p, 'salle', '')); }
+  };
+  suivrePlan(etat.prevue);
+  const choixPlan = duJourListe.length > 0 || prevueChoisie;
   const derniere = coffre.liste('seance').filter(s => s.carnet === monCarnet() && lire(s, 'prochaineFois', '')).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const dessiner = () => {
     const avecSalle = etat.activite === 'bloc' || etat.activite === 'voie';
     const sallesOk = salles.filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite)));
     if (avecSalle && !sallesOk.some(s => s.id === etat.salle)) etat.salle = sallesOk[0]?.id ?? '';
+    const options = prevueChoisie ? [prevueChoisie] : duJourListe;
     zone.replaceChildren(...[
+      choixPlan && h('div.segments', { role: 'group', 'aria-label': T.plan.suivre },
+        ...options.map(p => h('button', { 'aria-pressed': String(etat.prevue?.id === p.id), on: { click: () => { suivrePlan(p); dessiner(); } } }, String(lire(p, 'titre', T.plan.suivre)))),
+        h('button', { 'aria-pressed': String(!etat.prevue), on: { click: () => { etat.prevue = undefined; dessiner(); } } }, T.plan.libre)),
+      etat.prevue && h('span.petit', [T.plan.nEtapes(etapesDe(etat.prevue).length), String(lire(etat.prevue, 'consigne', ''))].filter(Boolean).join(' · ')),
       h('div.boites', { role: 'group', 'aria-label': X.activite, style: 'grid-template-columns:repeat(4,1fr)' },
         ...ACTIVITES.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat.activite === a), style: 'min-height:64px;flex-direction:column', on: { click: () => { etat.activite = a; dessiner(); } } },
           picto(PICTOS[a], { taille: 22 }), X.activites[a]))),
@@ -61,7 +80,7 @@ export function demarrerSeance(fini) {
     derniere && h('div.rappel', { style: 'padding:10px 12px;gap:2px' }, h('b', X.pourAujourdhui), h('span', String(lire(derniere, 'prochaineFois', '')))),
     h('button.btn.principal', { style: 'min-height:56px', on: { click: async () => {
       const avecSalle = etat.activite === 'bloc' || etat.activite === 'voie';
-      const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false });
+      const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false, prevue: etat.prevue?.id ?? '', etapesFaites: [], etapesPlusTard: [] });
       fermer(); fini(s);
     } } }, X.commencer)
   ]);
@@ -232,6 +251,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
           h('button.btn.moyen', { on: { click: pause } }, enPause ? X.reprendre : X.pause),
           h('button.btn.moyen', { on: { click: repos } }, X.reposBtn), affRepos)),
       act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
+      ligneAFaire(seance, () => ici({})),
       grimpe && fil,
       grimpe && secteurs.length > 0 && h('div.segments', { role: 'group', 'aria-label': T.salles.secteurs },
         h('button', { 'aria-pressed': String(!vue.secteur), on: { click: () => ici({ secteur: '' }) } }, T.salles.tout),
@@ -241,7 +261,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         h('button.tuile-ajout', { on: { click: () => panneauBloc({ salle, discipline: /** @type {any} */ (act), secteur: vue.secteur }, b => ici({ choisi: b.id })) } }, act === 'bloc' ? T.salles.plusBloc : T.salles.plusVoie),
         echelle.length > 0 && h('button.tuile-ajout', { on: { click: coteSansBloc } }, X.plusCote)),
       grimpe && !salle && h('p.aide', X.sansSalle),
-      !grimpe && h('p.aide', act === 'course' ? X.aideCourse : X.aideMaison)),
+      !grimpe && !prevueDe(seance) && h('p.aide', act === 'course' ? X.aideCourse : X.aideMaison)),
     bas));
 }
 

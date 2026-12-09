@@ -11,6 +11,7 @@ import { hm, lundi, JOUR } from '../noyau/calculs.js';
 import { INCLINAISONS } from '../noyau/echelles.js';
 import { versSuivant, semaines, statsSemaines, douleursParZone, bilanPeriode, parCote, parInclinaison, causes, annee, depuisLeDebut, ACTIVITES, SEMAINES_PROGRES } from '../noyau/progres.js';
 import { seancePassee } from './journal.js';
+import { carteObjectif } from './objectif.js';
 
 /** @typedef {import('../noyau/echelles.js').Discipline} Discipline */
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -97,6 +98,7 @@ export function ongletProgres(racine, nav) {
   return [
     h('header.entete', h('h1.grand', G.titre)),
     h('div.contenu',
+      carteObjectif(racine, ici),
       carte(G.niveau, G.niveauDroite, [h('div.niveaux', ...niveaux)], () => detailNiveau(racine, ici)),
       carte(G.semaines, G.cetteSemaine(hm(cette.total)), [barresSemaines(ss, 64)], () => detailSemaines(racine, nav)),
       carte(G.corps, G.corpsDroite, corps, () => detailCorps(racine, ici)),

@@ -9,6 +9,7 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { resume, hm } from '../noyau/calculs.js';
+import { resumePlan } from './programme.js';
 import { passagesDe } from './seance.js';
 import { nomDuBloc } from './tuile.js';
 import { COULEURS } from '../noyau/echelles.js';
@@ -150,7 +151,8 @@ export function ecranBilan(racine, id, retour) {
         h('div', { style: 'display:flex;justify-content:space-between;align-items:flex-end;gap:8px' },
           h('span', h('b.grand-chiffre', hm(r.duree)), h('span.petit', { style: 'display:block' }, B.duree)),
           (act === 'bloc' || act === 'voie') && h('span', h('b.grand-chiffre', String(r.passages)), h('span.petit', { style: 'display:block' }, B.passages(r.ok, r.echec))),
-          r.meilleure && h('span', h('b.grand-chiffre', r.meilleure.eq), h('span.petit', { style: 'display:block' }, B.meilleure)))),
+          r.meilleure && h('span', h('b.grand-chiffre', r.meilleure.eq), h('span.petit', { style: 'display:block' }, B.meilleure))),
+        resumePlan(seance) && h('span', { style: 'font-size:14px;font-weight:600' }, String(resumePlan(seance)))),
       lire(seance, 'finAuto', false) && h('div.rappel', { style: 'padding:10px 12px' }, h('span', B.finAuto)),
       h('section.carte', h('h2', B.effort, h('span.petit', B.facultatif)), jauge, h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal))),
       h('section.carte', h('h2', B.forme), formes),
