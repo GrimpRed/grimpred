@@ -70,6 +70,34 @@ export const T = {
     etatsEtape: { fait: 'faite', plusTard: 'plus tard', aFaire: 'à faire' }, toutFait: 'Tout est fait.',
     bilanEtapes: (/** @type {number} */ f, /** @type {number} */ n) => `Plan : ${f} étape${f > 1 ? 's' : ''} sur ${n}`, sauteesFin: (/** @type {number} */ n) => `${n} non faite${n > 1 ? 's' : ''}`
   },
+  biblio: {
+    titre: 'Bibliothèque d\'exercices', court: 'Bibliothèque', chercher: 'Chercher un exercice', toutes: 'Toutes', aucun: 'Aucun exercice ne correspond.',
+    nb: (/** @type {number} */ n) => `${n} exercice${n > 1 ? 's' : ''}`,
+    etats: { decouvrir: 'À découvrir', essaye: 'Essayé', reussi: 'Réussi', maitrise: 'Maîtrisé' },
+    but: 'But', comment: 'Comment', dose: 'Dose', reussiteQuand: 'Réussi quand', securite: 'Sécurité', erreurs: 'Erreurs fréquentes',
+    facile: 'Plus facile', difficile: 'Plus difficile', ensuite: 'Ensuite', depuis: 'À partir de', duree: (/** @type {number} */ m) => `${m} min`,
+    faitAujourdhui: '+ Fait aujourd\'hui', faitFois: (/** @type {number} */ n, /** @type {string} */ d) => `fait ${n} fois · dernière fois ${d}`, jamaisFait: 'pas encore fait',
+    note: 'Noté : fait aujourd\'hui.', monEtat: 'Où j\'en suis', voirFiche: 'Fiche', etatAide: 'Réussi et Maîtrisé : c\'est toi qui choisis, d\'après « Réussi quand ».'
+  },
+  cycle: {
+    construire: 'Construire un bloc', assistantAide: 'Un bloc d\'entraînement : des semaines en phases, tes jours, un fil rouge et des feux verts. L\'app propose les séances ; tu valides.',
+    modele: 'Partir d\'un modèle', aucunModele: 'aucun', titre: 'Nom du bloc', titreDefaut: (/** @type {number} */ n) => `Bloc ${n}`,
+    debut: 'Début (un lundi)', semaines: 'Nombre de semaines', jours: 'Mes jours', joursAide: 'touche un jour pour changer d\'activité',
+    joursNoms: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'], repos: 'Repos',
+    phases: 'Phases', phasesAide: 'touche une semaine pour changer sa phase',
+    phasesNoms: { decharge: 'Décharge', respiration: 'Respiration', base: 'Base', construction: 'Construction', realisation: 'Réalisation' },
+    semaineN: (/** @type {number} */ n) => `S${n}`, filRouge: 'Fil rouge', filRougeAide: 'un thème de la bibliothèque, travaillé à chaque séance de grimpe', aucunFil: 'Aucun',
+    propose: (/** @type {string} */ c, /** @type {string} */ r) => `Proposé : ${c} (${r})`, raisons: { devers: 'dévers peu réussi', toit: 'toit peu réussi', dalle: 'dalle peu réussie', vertical: 'vertical peu réussi', technique: 'échecs surtout techniques', bras: 'échecs surtout de bras', tete: 'échecs surtout de tête' },
+    feux: 'Feux verts', feuxAide: 'ce qui dira que le bloc a porté ses fruits (4 dernières semaines)',
+    voir: 'Voir la proposition', proposition: 'Proposition', creer: 'Créer le bloc', cree: 'Bloc créé : ses séances sont dans ton programme.',
+    seancesN: (/** @type {number} */ n) => `${n} séance${n > 1 ? 's' : ''}`, aucunJour: 'Choisis au moins un jour.', titreManque: 'Donne un nom au bloc.',
+    enCours: 'Bloc en cours', semaineSur: (/** @type {number} */ s, /** @type {number} */ n) => `Semaine ${s} sur ${n}`, aVenir: (/** @type {string} */ d) => `commence le ${d}`, termine: 'terminé',
+    faitesSur: (/** @type {number} */ f, /** @type {number} */ n) => `${f} séance${f > 1 ? 's' : ''} faite${f > 1 ? 's' : ''} sur ${n}`,
+    feuVert: 'Feu vert : le bloc a porté ses fruits, tu peux construire le suivant.', suivant: 'Construire le bloc suivant',
+    enregistrerModele: 'Enregistrer comme modèle', nomModele: 'Nom du modèle', modeleEnregistre: 'Modèle enregistré.',
+    supprimer: 'Supprimer ce bloc', supprimerAide: 'Ses séances à venir disparaissent du programme ; celles déjà faites restent dans le journal.', supprime: 'Bloc supprimé.',
+    options: 'Bloc', voirFiche: 'Fiche'
+  },
   objectif: {
     titre: 'Grand objectif', fixer: 'Fixer un grand objectif', fixerAide: 'Un but à long terme, découpé en jalons : l\'app suit tes passages et coche ce qui est atteint.',
     jours: (/** @type {number} */ n) => n === 0 ? 'échéance passée' : `${n} jour${n > 1 ? 's' : ''}`, dIci: (/** @type {string} */ d) => `d'ici le ${d}`,

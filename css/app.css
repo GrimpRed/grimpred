@@ -356,3 +356,28 @@ button.jour-hist.maison { background: var(--maison); } button.jour-hist.course {
 .jalon-en-cours { box-shadow: 0 0 0 2px var(--action), var(--ombre-carte); }
 .critere { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: var(--fond); }
 textarea.texte { min-height: 120px; resize: vertical; font: inherit; line-height: 1.45; padding: 10px 12px; }
+/* v0.5 · bibliothèque, blocs d'entraînement */
+.filtres { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.filtres .puce { flex: none; min-height: 36px; white-space: nowrap; }
+.puce[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: #fff; }
+.puce[aria-pressed="true"]::before { content: '✓ '; }
+.etat-fiche { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: var(--creux); color: var(--encre); white-space: nowrap; }
+.etat-fiche.reussi, .etat-fiche.maitrise { background: var(--ok); color: #fff; }
+.etat-fiche.essaye { background: var(--rappel); color: var(--encre); }
+.phase { display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 12px; font-weight: 700; padding: 3px 8px; border: 1px solid rgba(79,59,22,.45); }
+.phase.decharge { background: #E8D7B4; color: #2A2320; } .phase.respiration { background: #CDB07A; color: #2A2320; } .phase.base { background: #A88648; color: #2A2320; }
+.phase.construction { background: #7D5F27; color: #fff; } .phase.realisation { background: #4F3B16; color: #fff; }
+html[data-theme="sombre"] .phase { border-color: rgba(241,233,221,.35); }
+@media (prefers-color-scheme: dark) { html:not([data-theme="clair"]) .phase { border-color: rgba(241,233,221,.35); } }
+.bande-phases { display: flex; gap: 3px; }
+.bande-phases > * { flex: 1; min-width: 0; height: 30px; padding: 0; font-size: 11px; }
+.bande-phases > .en-cours { outline: 2px solid var(--encre); outline-offset: 1px; }
+.jours-assistant { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.jours-assistant button { min-height: 64px; border-radius: 10px; border: 2px solid var(--trait); background: transparent; color: var(--encre); font: 700 12px Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 2px; }
+.jours-assistant button.bloc { background: var(--bloc); border-color: var(--bloc); color: #fff; } .jours-assistant button.voie { background: var(--voie); border-color: var(--voie); color: #fff; }
+.jours-assistant button.maison { background: var(--maison); border-color: var(--maison); color: #fff; } .jours-assistant button.course { background: var(--course); border-color: var(--course); color: #fff; }
+.jours-assistant .act { font-size: 11px; font-weight: 600; }
+.feu { display: flex; align-items: center; gap: 8px; }
+.feu .rond { width: 12px; height: 12px; border-radius: 6px; background: var(--creux); flex: none; }
+.feu .rond.ok { background: var(--ok); }
+.carte-cycle { box-shadow: 0 0 0 2px var(--action), var(--ombre-carte); }

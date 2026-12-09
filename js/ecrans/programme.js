@@ -11,6 +11,9 @@ import { lire } from '../noyau/modele.js';
 import { lundi } from '../noyau/calculs.js';
 import { etapesDe, statut, prevuesActives, duJour, parSemaine, repeter, suiviEtapes, marquerEtape, seanceDe } from '../noyau/plan.js';
 import { disciplinesDe } from './salles.js';
+import { assistant, carteCycle, cycleEnCours } from './assistant.js';
+import { ecranBibliotheque, panneauFiche, noterFait } from './bibliotheque.js';
+import { fichesCitees } from '../noyau/assistant.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 
@@ -74,7 +77,9 @@ export function ecranProgramme(racine, retour, ouvrirSeance) {
   if (!prog) {
     afficher(racine, h('section.ecran',
       h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', P.titre)),
-      h('div.contenu', h('div.vide', picto(PICTOS.journal, { taille: 28 }), h('strong', P.aucun), h('span', P.aucunAide))),
+      h('div.contenu', h('div.vide', picto(PICTOS.journal, { taille: 28 }), h('strong', P.aucun), h('span', P.aucunAide)),
+        h('button.btn.moyen', { on: { click: () => assistant(racine, ici, ici) } }, T.cycle.construire),
+        h('button.carte-lien', { on: { click: () => ecranBibliotheque(racine, ici) } }, h('span.corps', h('b', T.biblio.titre)), h('span.fleche', '›'))),
       h('div.bas', h('button.btn.principal', { on: { click: () => creerProgramme(racine, ici, ici) } }, P.creer))));
     return;
   }
@@ -100,16 +105,22 @@ export function ecranProgramme(racine, retour, ouvrirSeance) {
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', String(lire(prog, 'nom', P.titre))), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
+      (() => { const c = cycleEnCours(); return c ? carteCycle(racine, c, ici) : null; })(),
+      h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px' },
+        h('button.btn.moyen', { on: { click: () => assistant(racine, ici, ici) } }, T.cycle.construire),
+        h('button.btn.moyen', { on: { click: () => ecranBibliotheque(racine, ici) } }, T.biblio.court)),
       semaines.length === 0 && h('div.vide', h('strong', P.aucunAide)),
       ...semaines.map(w => {
         const passee = w.lundi < actuelle;
         const titre = w.lundi === actuelle ? P.cetteSemaine : P.semaineDu(date(w.lundi, { day: 'numeric', month: 'short' }));
         const resume = [P.faites(w.faites, w.prevues.length), w.sautees ? P.sautees(w.sautees) : ''].filter(Boolean).join(' · ');
         const ouverte = !passee || etat.ouvertes.has(w.lundi);
+        const phase = String(w.prevues.map(p => lire(p, 'phase', '')).find(Boolean) ?? '');
         if (!ouverte) return h('div.repli', h('button.tete', { 'aria-expanded': 'false', on: { click: () => { etat.ouvertes.add(w.lundi); ici(); } } },
           h('span', { style: 'color:var(--gris)' }, '▸'), h('span', { style: 'flex:1' }, titre), h('span.resume', resume)));
         return h('div.groupe',
-          h('span.titre', { style: 'display:flex;justify-content:space-between' }, passee ? h('button.btn.petit-btn', { 'aria-expanded': 'true', on: { click: () => { etat.ouvertes.delete(w.lundi); ici(); } } }, '▾ ' + titre) : titre, h('span', { style: 'font-weight:600' }, resume)),
+          h('span.titre', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, passee ? h('button.btn.petit-btn', { 'aria-expanded': 'true', on: { click: () => { etat.ouvertes.delete(w.lundi); ici(); } } }, '▾ ' + titre) : titre,
+            phase && h('span.phase', { class: phase }, T.cycle.phasesNoms[/** @type {keyof typeof T.cycle.phasesNoms} */ (phase)] ?? phase), h('span', { style: 'font-weight:600;margin-left:auto' }, resume)),
           h('div.lignes', ...w.prevues.map(ligne)));
       })),
     h('div.bas', h('button.btn.principal', { on: { click: () => editeurPrevue(racine, ici, null, ouvrirSeance) } }, P.plusPrevue))));
@@ -237,14 +248,19 @@ export function panneauAFaire(idSeance, apres) {
       if (!seance || !prevue) { fermer(); return; }
       const u = suiviEtapes(seance, prevue);
       /** @param {number} i @param {'fait'|'plusTard'|'aFaire'} e */
-      const marquer = async (i, e) => { await changer(seance, marquerEtape(seance, i, e)); dessiner(); apres(); };
+      const marquer = async (i, e) => {
+        await changer(seance, marquerEtape(seance, i, e));
+        if (e === 'fait') for (const nom of fichesCitees(u.etapes[i])) await noterFait(nom);   // la fiche citée compte comme faite
+        dessiner(); apres();
+      };
       contenu.replaceChildren(...[
         lire(prevue, 'consigne', '') && h('div.rappel', { style: 'display:block;padding:10px 12px;font-size:14px' }, String(lire(prevue, 'consigne', ''))),
         ...u.etapes.map((txt, i) => {
           const fait = u.faites.includes(i), tard = u.plusTard.includes(i);
           return h('div.etape', { class: fait ? 'faite' : i === u.enCours ? 'courante' : '' },
             h('span.num', fait ? '✓' : String(i + 1)),
-            h('span', { style: 'flex:1;display:flex;flex-direction:column' }, h('span', txt), tard && h('span.petit', P.etatsEtape.plusTard)),
+            h('span', { style: 'flex:1;display:flex;flex-direction:column;gap:4px' }, h('span', txt), tard && h('span.petit', P.etatsEtape.plusTard),
+              ...fichesCitees(txt).map(nom => h('button.btn.petit-btn', { style: 'align-self:flex-start', 'aria-label': `${T.biblio.voirFiche} : ${nom}`, on: { click: () => panneauFiche(nom) } }, `${T.biblio.voirFiche} ›`))),
             fait ? h('button.btn.petit-btn', { on: { click: () => marquer(i, 'aFaire') } }, P.remettre)
               : h('span', { style: 'display:flex;gap:6px' },
                 tard ? h('button.btn.petit-btn', { on: { click: () => marquer(i, 'aFaire') } }, P.reprendre) : h('button.btn.petit-btn', { on: { click: () => marquer(i, 'plusTard') } }, P.plusTard),

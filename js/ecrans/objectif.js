@@ -23,7 +23,7 @@ const deIso = (/** @type {string} */ v) => { const [a, m, j] = v.split('-').map(
 export const objectifActif = () => coffre.liste('objectif').filter(o => o.carnet === monCarnet() && lire(o, 'actif', true))
   .sort((a, b) => Number(lire(b, 'echeance', 0)) - Number(lire(a, 'echeance', 0)))[0];
 /** @param {Element} o */
-const jalonsDe = (o) => coffre.liste('jalon').filter(j => lire(j, 'objectif') === o.id);
+export const jalonsDe = (o) => coffre.liste('jalon').filter(j => lire(j, 'objectif') === o.id);
 const mesPassages = () => coffre.liste('passage').filter(p => p.carnet === monCarnet());
 
 /** @param {Critere} c */
@@ -107,7 +107,7 @@ function detail(racine, retour) {
  * Lignes de critères modifiables.
  * @param {Critere[]} liste @param {() => void} redessiner
  */
-function editeurCriteres(liste, redessiner) {
+export function editeurCriteres(liste, redessiner) {
   return h('div', { style: 'display:flex;flex-direction:column;gap:10px' },
     ...liste.map((c, i) => {
       const cotes = COMMUNE[c.discipline];

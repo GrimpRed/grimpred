@@ -8,7 +8,7 @@ import { nouvelId } from './ids.js';
 export const FORMAT = 1;
 
 /**
- * @typedef {'profil'|'salle'|'secteur'|'bloc'|'seance'|'passage'|'douleur'|'projet'|'programme'|'prevue'|'objectif'|'jalon'} TypeElement
+ * @typedef {'profil'|'salle'|'secteur'|'bloc'|'seance'|'passage'|'douleur'|'projet'|'programme'|'prevue'|'objectif'|'jalon'|'cycle'|'modele'|'exercice'} TypeElement
  */
 
 /**
@@ -30,7 +30,7 @@ export const FORMAT = 1;
 /** Famille de chaque type : journal, coach ou commun (D3). */
 export const FAMILLE = /** @type {const} */ ({
   profil: 'journal', seance: 'journal', passage: 'journal', douleur: 'journal', projet: 'journal',
-  programme: 'coach', prevue: 'coach', objectif: 'coach', jalon: 'coach',
+  programme: 'coach', prevue: 'coach', objectif: 'coach', jalon: 'coach', cycle: 'coach', modele: 'coach', exercice: 'journal',
   salle: 'commun', secteur: 'commun', bloc: 'commun'
 });
 
