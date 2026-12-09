@@ -100,6 +100,13 @@ export const T = {
     groupe: 'Séance de groupe', groupeAide: 'Touche les grimpeurs présents. Pendant la séance, touche une initiale, puis la tuile.', groupeManque: 'Choisis au moins un grimpeur.',
     groupeFin: 'Séance de groupe terminée : un bilan à compléter dans chaque carnet.', pourQui: 'Pour qui ?'
   },
+  plus: {
+    titre: 'Plus', grimpeurs: (/** @type {number} */ n) => n ? `${n} grimpeur${n > 1 ? 's' : ''} · groupe` : 'aucun pour l\'instant',
+    coachs: (/** @type {number} */ n) => `${n} coach${n > 1 ? 's' : ''} relié${n > 1 ? 's' : ''}`, aucunCoach: 'aucun coach relié',
+    salles: (/** @type {number} */ s, /** @type {number} */ b) => `${s} salle${s > 1 ? 's' : ''} · ${b} bloc${b > 1 ? 's' : ''}`,
+    jamais: 'jamais faite', ilYa: (/** @type {number} */ j) => j === 0 ? "faite aujourd'hui" : `il y a ${j} jour${j > 1 ? 's' : ''}`,
+    recevoirAide: 'coach, grimpeur, salle', reglagesAide: 'profil, apparence, ouverture, code, données'
+  },
   seances: {
     titre: 'Séances', aujourdhuiBouton: "Aujourd'hui", exercices: 'Exercices', vueMois: 'Vue du mois',
     semaineN: (/** @type {number} */ n) => `Semaine ${n}`, rien: 'rien de noté',
@@ -236,7 +243,9 @@ export const T = {
     options: 'Séance', supprimerSeance: 'Supprimer la séance', supprimerSeanceAide: 'La séance et ses passages disparaissent du journal.', supprimerOui: 'Oui, supprimer', seanceSupprimee: 'Séance supprimée.'
   },
   salles: {
-    nuance: 'Nuance', nuanceAide: 'appui long : nuances',
+    nuance: 'Nuance', nuanceAide: 'appui long : nuances', modifierSalle: (/** @type {string} */ n) => `Modifier ${n}`,
+    enBref: 'En bref', reussis: (/** @type {number} */ n) => `✓ ${n} réussi${n > 1 ? 's' : ''}`, projets: (/** @type {number} */ n) => `✗ ${n} projet${n > 1 ? 's' : ''}`, jamaisEssayes: (/** @type {number} */ n) => `○ ${n} jamais essayé${n > 1 ? 's' : ''}`,
+    enBrefLegende: 'plein : réussis · rayé : projets · clair : jamais essayés',
     titre: 'Salles', vide: 'Aucune salle pour l\'instant.', aide: 'Ajoute ta salle pour noter tes blocs et tes voies.',
     ajouter: '+ Ajouter une salle', recevoir: 'Recevoir une salle',
     partageAide: 'Une salle se partage en fichier non chiffré : elle ne contient que les blocs et l\'échelle, jamais tes passages.',

@@ -7,12 +7,11 @@ import * as coffre from '../stockage/coffre.js';
 import { lire } from '../noyau/modele.js';
 import { VERSION } from '../version.js';
 import { changer, proprietaire } from '../session.js';
-import { estCoach, ecranGrimpeurs, ecranMonCoach, recevoir } from './coach.js';
+import { estCoach } from './coach.js';
 import { COMMUNE } from '../noyau/echelles.js';
 import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, ouvrirSauvegarde, ecranResume, integrer, chargerEtat } from './sauvegarde.js';
 import { revoirCle, creerCle } from './secours.js';
 import { changerCode, activerFaceId } from './code.js';
-import { ecranSalles, ficheSalle, disciplinesDe } from './salles.js';
 import { message } from './dom.js';
 
 /**
@@ -84,15 +83,7 @@ export async function afficherReglages(racine, o) {
       h('div.groupe', h('span.titre', T.coach.suivi),
         h('div.lignes',
           h('button.ligne', { role: 'switch', 'aria-checked': String(estCoach()), on: { click: async () => { if (profil) await changer(profil, { coach: !estCoach() }); ici(); } } },
-            h('span.lib', T.coach.jeSuisCoach, h('span.petit', T.coach.jeSuisCoachAide)), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(estCoach()) })),
-          estCoach() && ligne(T.coach.mesGrimpeurs, '', () => ecranGrimpeurs(racine, ici)),
-          ligne(T.coach.monCoach, '', () => ecranMonCoach(racine, ici)),
-          ligne(T.coach.recevoir, '', () => recevoir(racine, ici)))),
-      h('div.groupe', h('span.titre', R.mesSalles),
-        h('div.lignes',
-          ...salles.sort((a, b) => String(lire(a, 'nom', '')).localeCompare(String(lire(b, 'nom', '')), 'fr')).map(x =>
-            ligne(String(lire(x, 'nom', '')), '', () => ficheSalle(racine, x.id, ici), disciplinesDe(x).map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · '))),
-          ligne(salles.length ? R.gererSalles : R.ajouterSalle, '', () => ecranSalles(racine, ici), R.gererSallesAide))),
+            h('span.lib', T.coach.jeSuisCoach, h('span.petit', T.coach.jeSuisCoachAide)), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(estCoach()) })))),
       h('div.groupe', h('span.titre', T.reglages.profil),
         h('div.lignes',
           ligne(T.reglages.prenom, prenom || '—', () => texte(T.reglages.prenom, prenom, v => ({ prenom: v }))),

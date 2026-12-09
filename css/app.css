@@ -15,7 +15,7 @@
   --encre: #2A2320; --gris: #5E5348; --creux: #E2D6C3;
   --action: #6B2F5C; --action-texte: #6B2F5C; --rappel: #EFDFEA; --rappel-bord: #6B2F5C;
   --ok: #2E7D32; --echec: #B3362B; --echec-texte: #B3362B; --douleur: #94500F;
-  --bloc: #9A4A2C; --voie: #2B6B6E; --maison: #4A5687; --course: #56682A;
+  --bloc: #C9483B; --voie: #2470AE; --maison: #5E7323; --course: #5B3F8C;
   --ombre-btn: 0 1px 3px rgba(60,40,20,.14); --ombre-carte: 0 2px 8px rgba(60,40,20,.12); --ombre-panneau: 0 8px 28px rgba(60,40,20,.22);
   --voile: rgba(28,24,21,.45); --sur-douleur: #fff;
   --chiffres: Bricolage, Inter, system-ui, sans-serif;
@@ -27,7 +27,7 @@
     --encre: #F1E9DD; --gris: #B5A795; --creux: #141110;
     --action: #9C4E8A; --action-texte: #C78AB8; --rappel: #3A2434; --rappel-bord: #B06AA0;
     --echec: #C63C2F; --echec-texte: #E8857A; --douleur: #E08A2E;
-    --bloc: #AC5331; --voie: #30777B; --maison: #56629B; --course: #61752F;
+    --bloc: #C9483B; --voie: #2470AE; --maison: #5E7323; --course: #7B5EA7;
     --ombre-btn: 0 1px 2px rgba(0,0,0,.5); --ombre-carte: 0 2px 8px rgba(0,0,0,.45); --ombre-panneau: 0 8px 28px rgba(0,0,0,.6);
     --voile: rgba(0,0,0,.55); --sur-douleur: #1C1815;
   }
@@ -38,7 +38,7 @@
   --encre: #F1E9DD; --gris: #B5A795; --creux: #141110;
   --action: #9C4E8A; --action-texte: #C78AB8; --rappel: #3A2434; --rappel-bord: #B06AA0;
   --echec: #C63C2F; --echec-texte: #E8857A; --douleur: #E08A2E;
-  --bloc: #AC5331; --voie: #30777B; --maison: #56629B; --course: #61752F;
+  --bloc: #C9483B; --voie: #2470AE; --maison: #5E7323; --course: #7B5EA7;
   --ombre-btn: 0 1px 2px rgba(0,0,0,.5); --ombre-carte: 0 2px 8px rgba(0,0,0,.45); --ombre-panneau: 0 8px 28px rgba(0,0,0,.6);
   --voile: rgba(0,0,0,.55); --sur-douleur: #1C1815;
 }
@@ -364,9 +364,9 @@ textarea.texte { min-height: 120px; resize: vertical; font: inherit; line-height
 .etat-fiche { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: var(--creux); color: var(--encre); white-space: nowrap; }
 .etat-fiche.reussi, .etat-fiche.maitrise { background: var(--ok); color: #fff; }
 .etat-fiche.essaye { background: var(--rappel); color: var(--encre); }
-.phase { display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 12px; font-weight: 700; padding: 3px 8px; border: 1px solid rgba(79,59,22,.45); }
-.phase.decharge { background: #E8D7B4; color: #2A2320; } .phase.respiration { background: #CDB07A; color: #2A2320; } .phase.base { background: #A88648; color: #2A2320; }
-.phase.construction { background: #7D5F27; color: #fff; } .phase.realisation { background: #4F3B16; color: #fff; }
+.phase { display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 12px; font-weight: 700; padding: 3px 8px; border: 1.5px solid rgba(74,42,8,.6); }
+.phase.decharge { background: #F2E2B8; color: #2A2320; } .phase.respiration { background: #E0B45E; color: #2A2320; } .phase.base { background: #B8822E; color: #2A2320; }
+.phase.construction { background: #8A5614; color: #fff; } .phase.realisation { background: #4A2A08; color: #fff; }
 html[data-theme="sombre"] .phase { border-color: rgba(241,233,221,.35); }
 @media (prefers-color-scheme: dark) { html:not([data-theme="clair"]) .phase { border-color: rgba(241,233,221,.35); } }
 .bande-phases { display: flex; gap: 3px; }
@@ -479,3 +479,82 @@ input.texte, textarea.texte, select.choix-liste, .champ input, .champ select { f
 .liste-carnets .ligne[aria-pressed="true"] { background: var(--rappel); }
 .liste-carnets .ligne .lib { flex: 1; text-align: left; font-weight: 700; }
 .initiale.pleine.moi { color: #fff; }
+
+/* ===== 0.6.1 · nouvelle esthétique (bandeaux nuit et ocre, ▶ orange, ligne du temps) ===== */
+:root { --barre: #261F30; --barre-txt: #E3B45A; --barre-txt2: #B9AEC8; --lisere: #1A8A85; --orange: #E8A33C; --ocre: #C08A2E; --ocre-f: #7E5612;
+  --t-niveau: #2470AE; --t-semaine: #7B5EA7; --t-corps: #C9483B; --t-histo: #7E5612; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --barre: #2E2540; } }
+:root[data-theme="sombre"] { --barre: #2E2540; }
+body::before { background: var(--barre); }
+.entete { background: var(--barre); color: var(--barre-txt); border-bottom: 4px solid var(--lisere); margin: 0 0 6px; padding: 0 12px; height: 60px; }
+.ecran { padding-top: 0; }
+.entete { padding-top: env(safe-area-inset-top); height: calc(60px + env(safe-area-inset-top)); top: 0; }
+.entete h1, .entete h1.grand { color: var(--barre-txt); }
+.entete h1.grand { font-size: 24px; }
+.entete .icone { background: transparent; box-shadow: none; color: var(--barre-txt); border: 2px solid var(--barre-txt); border-radius: 20px; }
+.entete .btn.tonal { background: rgba(227,180,90,.16); color: var(--barre-txt); }
+.seance .entete h1 { color: var(--barre-txt2) !important; }
+.onglets { background: var(--barre); }
+.onglets button { color: var(--barre-txt2); }
+.onglets button[aria-current="page"] { color: var(--barre-txt); }
+.onglets button[aria-current="page"] .pastille { background: rgba(227,180,90,.18); }
+.onglets .bouton-grimper { width: 66px; height: 66px; margin-top: -46px; border-radius: 33px; background: var(--orange); color: var(--barre); border: 3px solid var(--carte); box-shadow: 0 0 0 6px var(--fond), 0 8px 20px rgba(30,20,30,.35); }
+.onglets .bouton-grimper .chrono-mini { color: var(--barre); }
+/* Séances : ligne du temps à gauche ; pleine pour ce qui est passé, en pointillés pour ce qui vient */
+.semaine-fil, .sur-fil { position: relative; margin-left: 34px; }
+.semaine-fil::before, .sur-fil::before { content: ''; position: absolute; left: -22px; top: -12px; bottom: -12px; width: 0; border-left: 3px solid var(--ok); }
+.semaine-fil.future::before { border-left: 3px dashed var(--gris); opacity: .7; }
+.semaine-fil.actuelle::before { border-left-color: var(--ocre); bottom: auto; height: 34px; }
+.semaine-fil.actuelle::after { content: ''; position: absolute; left: -22px; top: 22px; bottom: -12px; border-left: 3px dashed var(--gris); opacity: .7; }
+.sur-fil::before { border-left-color: var(--ocre); }
+.rond-fil { position: absolute; left: -34px; top: 14px; width: 26px; height: 26px; border-radius: 13px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; z-index: 1; }
+.semaine-fil.passee .rond-fil { background: var(--ok); color: #fff; }
+.semaine-fil.actuelle .rond-fil { background: var(--ocre); box-shadow: 0 0 0 5px rgba(192,138,46,.3); }
+.semaine-fil.future .rond-fil { background: var(--fond); border: 3px solid var(--gris); }
+.semaine-fil.actuelle .tete-semaine { box-shadow: inset 0 0 0 2.5px var(--ocre), var(--ombre-carte); }
+.semaine-fil:first-of-type::before { top: 24px; }
+/* Plus : grosses pastilles */
+.pastilles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pastille-menu { --t: var(--ocre); border: 2px solid var(--t); border-radius: 18px; background: linear-gradient(var(--tf, transparent), var(--tf, transparent)), var(--carte); padding: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; color: var(--encre); font: inherit; min-height: 128px; }
+.pastille-menu.large { grid-column: span 2; min-height: 0; }
+.pastille-menu .rond { width: 46px; height: 46px; border-radius: 23px; background: var(--t); color: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.pastille-menu b { font-size: 17px; line-height: 1.15; }
+.pastille-menu .petit { line-height: 1.3; }
+/* Mes salles en couleur */
+.carte-salle { display: flex; border-radius: 18px; overflow: hidden; border: 2px solid rgba(0,0,0,.08); min-height: 88px; color: #22252A; }
+.carte-salle .corps-salle { flex: 1; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; gap: 4px; border: none; background: transparent; text-align: left; font: inherit; color: inherit; }
+.carte-salle .corps-salle b { font-size: 20px; }
+.carte-salle .crayon { width: 60px; border: none; background: rgba(0,0,0,.07); color: #3E4348; display: flex; align-items: center; justify-content: center; }
+/* En bref d'une salle */
+.en-bref { border: 2px solid rgba(91,102,110,.35); }
+.barres-niveaux { display: flex; align-items: flex-end; gap: 5px; height: 150px; }
+.barres-niveaux .col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; }
+.barres-niveaux .pile-niv { width: 100%; max-width: 30px; border-radius: 7px 7px 3px 3px; overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.2); }
+.pile-niv .jamais { background: var(--a); opacity: .28; }
+.pile-niv .projet { background: repeating-linear-gradient(135deg, var(--a) 0 4px, var(--carte) 4px 7px); }
+.pile-niv .ok { background: var(--a); }
+/* Évolution : cartes teintées (Niveau bleu, Semaine mauve pleine, Corps rouge, Historique ocre) */
+.carte-bouton.teinte { --t: var(--ocre); --th: var(--t); border: 2px solid var(--t); background: linear-gradient(var(--tf, transparent), var(--tf, transparent)), var(--carte); }
+.carte-bouton.teinte h2 { color: var(--th); }
+.carte-bouton.t-niveau { --t: var(--t-niveau); --tf: rgba(36,112,174,.08); } .carte-bouton.t-corps { --t: var(--t-corps); --th: #A8392E; --tf: rgba(201,72,59,.08); } .carte-bouton.t-histo { --t: var(--t-histo); --tf: rgba(126,86,18,.08); }
+.carte-bouton.t-semaine { --t: var(--t-semaine); background: var(--t-semaine); color: #fff; border-color: var(--t-semaine); box-shadow: 0 5px 0 #4F3A70; }
+.carte-bouton.t-semaine h2, .carte-bouton.t-semaine .petit, .carte-bouton.t-semaine .voir, .carte-bouton.t-semaine .etiquette-sem { color: #fff; }
+.carte-bouton.t-semaine .etiquette-sem.en-cours { color: #fff; text-decoration: underline; }
+.carte-bouton.t-semaine .pile > span { box-shadow: 0 0 0 1px rgba(255,255,255,.55); }
+@media (prefers-color-scheme: dark) { html:not([data-theme="clair"]) .carte-bouton.t-niveau { --th: #8DBBE6; } html:not([data-theme="clair"]) .carte-bouton.t-corps { --th: #EE9488; } html:not([data-theme="clair"]) .carte-bouton.t-histo { --th: #DDB46E; } }
+html[data-theme="sombre"] .carte-bouton.t-niveau { --th: #8DBBE6; } html[data-theme="sombre"] .carte-bouton.t-corps { --th: #EE9488; } html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
+.carte-objectif { background: var(--ocre-f) !important; color: #fff; border: none; }
+.carte-objectif h2, .carte-objectif .petit, .carte-objectif .voir { color: #fff !important; }
+.carte-objectif .jauge { background: rgba(255,255,255,.3); }
+.carte-objectif .jauge > .objectif { background: #fff; }
+.carte-objectif .pas-jalon { background: var(--ocre-f); border-color: #fff; color: #fff; }
+.carte-objectif .pas-jalon.en-cours { background: #fff; color: var(--ocre-f); }
+.carte-objectif .frise-jalons .pas-jalon + .pas-jalon::before { background: rgba(255,255,255,.6); }
+/* tuiles : niveau-couleur en rond cerclé de blanc */
+.tuile .rond-niveau { width: 22px; height: 22px; border-radius: 11px; box-shadow: 0 0 0 3px #fff, 0 1px 4px rgba(0,0,0,.35); margin: 2px 0 0 3px; flex: none; }
+.tuile.grande .rond-niveau { width: 26px; height: 26px; border-radius: 13px; }
+.mini .rond-mini { width: 12px; height: 12px; border-radius: 6px; box-shadow: 0 0 0 2px #fff; display: inline-block; }
+.entete .btn { color: var(--barre-txt); border-color: var(--barre-txt); background: transparent; }
+.texte-ok { color: #2E7D32; }
+@media (prefers-color-scheme: dark) { html:not([data-theme="clair"]) .texte-ok { color: #6BC07A; } }
+html[data-theme="sombre"] .texte-ok { color: #6BC07A; }

@@ -30,6 +30,10 @@ export const blocsDe = (idSalle) => coffre.liste('bloc').filter(b => lire(b, 'sa
 export const secteursDe = (idSalle, d) => coffre.liste('secteur').filter(s => lire(s, 'salle') === idSalle && lire(s, 'discipline') === d)
   .sort((a, b) => Number(lire(a, 'ordre', 0)) - Number(lire(b, 'ordre', 0)));
 
+/** Couleurs des cartes de salle (claires, texte foncé). */
+const COULEURS_SALLES = ['#F2D98A', '#E8C3E1', '#C6D3F0', '#CFE3BE', '#F5C9B4', '#D9D0F0'];
+const CRAYON = 'M4 20l4-1 10-10-3-3L5 16zM14 7l3 3';
+
 /** @param {Discipline} d */
 const pilule = (d) => h('span.pilule', { class: d }, picto(PICTOS[d], { taille: 13, trait: 2.2 }), d === 'bloc' ? 'Bloc' : 'Voie');
 
@@ -58,19 +62,46 @@ export function ongletSalles(racine, revenir) {
     h('header.entete', h('h1.grand', S.titre)),
     h('div.contenu',
       salles.length === 0 && h('div.vide', picto(PICTOS.salles, { taille: 28 }), h('strong', S.vide), h('span', S.aide)),
-      ...salles.map(s => {
+      ...salles.map((s, i) => {
         const ds = disciplinesDe(s);
         const nb = blocsDe(s.id).filter(b => !lire(b, 'archive', false)).length;
         const ech = ds.map(d => { const e = echelleDe(s, d); return estCommune(e) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${e[0]?.n ?? ''} à ${e[e.length - 1]?.n ?? ''}`; }).join(' · ');
-        return h('button.carte-lien', { on: { click: () => ficheSalle(racine, s.id, revenir) } },
-          h('span.corps', h('b', { style: 'font-size:16px' }, String(lire(s, 'nom', ''))), h('span.rangee', { style: 'gap:6px' }, ...ds.map(pilule)), h('span.petit', `${ech} · ${S.nbBlocs(nb)}`)),
-          h('span.fleche', '›'));
+        // 0.6.1 (Red) : chaque salle a sa couleur ; le petit ✎ modifie l'échelle.
+        return h('div.carte-salle', { style: `background:${COULEURS_SALLES[i % COULEURS_SALLES.length]}` },
+          h('button.corps-salle', { on: { click: () => ficheSalle(racine, s.id, revenir) } },
+            h('b', String(lire(s, 'nom', ''))), h('span', { style: 'font-size:14px;color:#3E4348' }, `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb)}`), h('span', { style: 'font-size:12px;color:#4A4F55' }, ech)),
+          h('button.crayon', { 'aria-label': S.modifierSalle(String(lire(s, 'nom', ''))), on: { click: () => ecranEchelle(racine, s.id, ds[0], revenir) } }, picto(CRAYON, { taille: 20 })));
       }),
       h('div.rangee',
         h('button.btn.ajout.moyen', { on: { click: () => nouvelleSalle(racine, revenir) } }, S.ajouter),
         h('button.btn.moyen', { on: { click: recevoir } }, S.recevoir)),
       h('p.petit', S.partageAide))
   ];
+}
+
+/**
+ * « En bref » en tête d'une salle (0.6.1, Red) : par niveau, les blocs réussis,
+ * les projets (essayés sans réussite) et les jamais essayés.
+ * @param {Element[]} blocs @param {Niveau[]} echelle @param {Discipline} d
+ */
+function enBref(blocs, echelle, d) {
+  if (!blocs.length) return null;
+  const mesPs = coffre.liste('passage').filter(p => p.carnet === monCarnet());
+  /** @param {Element} b */
+  const etat = (b) => { const ps = mesPs.filter(p => lire(p, 'bloc') === b.id); return ps.some(p => lire(p, 'resultat') === 'ok') ? 'ok' : ps.length ? 'projet' : 'jamais'; };
+  const etats = blocs.map(b => ({ b, e: etat(b) }));
+  const n = (/** @type {string} */ e) => etats.filter(x => x.e === e).length;
+  const parNiveau = echelle.map(x => { const ici = etats.filter(y => lire(y.b, 'niveau') === x.n); return { x, ok: ici.filter(y => y.e === 'ok').length, projet: ici.filter(y => y.e === 'projet').length, jamais: ici.filter(y => y.e === 'jamais').length, tot: ici.length }; });
+  const max = Math.max(1, ...parNiveau.map(p => p.tot));
+  return h('section.carte.en-bref', { style: `--a:var(--${d})` },
+    h('h2', S.enBref, h('span.petit', S.nbBlocs(blocs.length))),
+    h('span', { style: 'font-size:14px;display:flex;gap:12px;flex-wrap:wrap' }, h('b.texte-ok', S.reussis(n('ok'))), h('b', { style: 'color:var(--echec-texte)' }, S.projets(n('projet'))), h('span', S.jamaisEssayes(n('jamais')))),
+    h('div.barres-niveaux', { role: 'img', 'aria-label': parNiveau.map(p => `${p.x.n} : ${p.tot}`).join(', ') },
+      ...parNiveau.map(p => h('span.col', h('b', p.tot ? String(p.tot) : ''),
+        h('span.pile-niv', { style: `height:${p.tot ? Math.max(8, p.tot / max * 100) : 0}px` },
+          p.jamais ? h('span.jamais', { style: `flex:${p.jamais}` }) : null, p.projet ? h('span.projet', { style: `flex:${p.projet}` }) : null, p.ok ? h('span.ok', { style: `flex:${p.ok}` }) : null),
+        h('b', p.x.n.length > 3 ? p.x.n.slice(0, 3) : p.x.n), !estCommune(echelle) && h('span.petit', { style: 'font-size:10px' }, `≈${p.x.eq}`)))),
+    h('span.petit', S.enBrefLegende));
 }
 
 /**
@@ -185,6 +216,7 @@ export function ficheSalle(racine, id, retour, vue = {}) {
     h('div.contenu',
       ds.length > 1 && h('div.segments', { role: 'group', 'aria-label': S.disciplines },
         ...ds.map(x => h('button', { 'aria-pressed': String(x === d), on: { click: () => ici({ discipline: x, secteur: '' }) } }, x === 'bloc' ? 'Blocs' : 'Voies'))),
+      enBref(tous.filter(b => !lire(b, 'archive', false)), echelle, d),
       h('button.carte-lien', { style: 'padding:10px 14px', on: { click: () => ecranEchelle(racine, id, d, () => ici({})) } },
         h('span.corps', { style: 'gap:2px' }, h('b', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`)),
           !estCommune(echelle) && h('span.petit', echelle.slice(0, 5).map(x => `${x.n} ≈ ${x.eq}`).join(' · ') + ' …')),

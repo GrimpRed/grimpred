@@ -50,8 +50,11 @@ export function tuile(bloc, echelle, o = {}) {
     'aria-pressed': o.choisie ? 'true' : undefined,
     on: o.onclick ? { click: o.onclick } : undefined
   },
-  // B1 : un nom long (« Orange ») prend toute la largeur ; l'inclinaison descend en bas à gauche.
-  ...(niveau.length > 3
+  // 0.6.1 (Red) : un niveau qui porte un nom de couleur devient un rond de cette couleur, cerclé de blanc.
+  ...(rondNiveau(niveau)
+    ? [h('span.haut', h('span.rond-niveau', { style: `background:${rondNiveau(niveau)}`, role: 'img', 'aria-label': niveau }), inclinaison(incl.trace)), h('span.bas-tuile', bas)]
+    // B1 : un autre nom long prend toute la largeur ; l'inclinaison descend en bas à gauche.
+    : niveau.length > 3
     ? [h('span.haut', h('span.cote.longue', niveau)), h('span.bas-tuile.avec-incl', inclinaison(incl.trace), h('span', bas))]
     : [h('span.haut', h('span.cote', niveau), inclinaison(incl.trace)), h('span.bas-tuile', bas)]),
   o.marque ?? null);
@@ -63,3 +66,13 @@ export function tuile(bloc, echelle, o = {}) {
  * @param {string} niveau
  */
 export const court = (niveau) => niveau.length > 3 ? niveau.slice(0, 3) : niveau;
+
+/**
+ * Couleur d'un niveau qui porte un nom de couleur (« Orange », « vert »), sinon ''.
+ * @param {string} niveau
+ */
+export function rondNiveau(niveau) {
+  const n = niveau.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const c = Object.entries(COULEURS).find(([k, v]) => k === n || v.nom.toLowerCase() === n);
+  return c ? c[1].fond : '';
+}

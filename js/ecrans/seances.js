@@ -120,7 +120,8 @@ export function ongletSeances(racine, nav) {
       ...f.map(s => ({ t: Number(lire(s, 'debut', 0)), el: carteSeance(s, ouvrirFaite(s)) })),
       ...aFaire.map(p => ({ t: Number(lire(p, 'jour', 0)) + 1, el: lignePrevue(p, toutes, ouvrirPrevue(p)) }))
     ].sort((a, b) => a.t - b.t).map(x => x.el);
-    return h('section.semaine-fil', { id: l === actuelle ? 'cette-semaine' : `semaine-${l}`, class: l === actuelle ? 'actuelle' : l > actuelle ? 'future' : '' },
+    return h('section.semaine-fil', { id: l === actuelle ? 'cette-semaine' : `semaine-${l}`, class: l === actuelle ? 'actuelle' : l > actuelle ? 'future' : 'passee' },
+      h('span.rond-fil', { 'aria-hidden': 'true' }, l < actuelle ? '✓' : ''),
       h('div.carte.tete-semaine',
         h('div.ligne-titre',
           h('b', S.semaineN(numeroSemaine(l))),
@@ -178,7 +179,7 @@ export function ongletSeances(racine, nav) {
   return [
     h('header.entete', h('h1.grand', S.titre),
       h('button.btn.tonal.petit-btn', { on: { click: () => document.getElementById('cette-semaine')?.scrollIntoView({ block: 'start', behavior: 'smooth' }) } }, S.aujourdhuiBouton),
-      h('button.icone', { 'aria-label': T.reglages.titre, on: { click: nav.reglages } }, '⋯')),
+      h('button.icone', { 'aria-label': T.plus.titre, on: { click: nav.reglages } }, '⋯')),
     h('div.contenu',
       bandeau(racine, nav.revenir),
       tete,
@@ -187,7 +188,7 @@ export function ongletSeances(racine, nav) {
       cachees > 0 && h('button.btn.tonal', { on: { click: () => { etat.avant += 8; nav.revenir(); } } }, S.plusAnciennes(cachees)),
       faites.length === 0 && ps.length === 0 && h('div.vide', picto(PICTOS.journal, { taille: 28 }), h('strong', T.journal.vide), h('span', S.videAide)),
       ...semaines.flatMap(l => l === actuelle
-        ? [h('div', { id: 'aujourdhui-ancre' }), ...rappels, enCours ? h('button.carte-lien.rappel-ligne', { on: { click: () => nav.ouvrirSeance(enCours.id) } }, h('b', { style: 'flex:1' }, S.enCours), h('span.fleche', '›')) : null, semaine(l)]
+        ? [h('div', { id: 'aujourdhui-ancre' }), rappels.length ? h('div.sur-fil', { style: 'display:flex;flex-direction:column;gap:8px' }, ...rappels) : null, enCours ? h('button.carte-lien.rappel-ligne.sur-fil', { on: { click: () => nav.ouvrirSeance(enCours.id) } }, h('b', { style: 'flex:1' }, S.enCours), h('span.fleche', '›')) : null, semaine(l)]
         : [semaine(l)]),
       fin)
   ];

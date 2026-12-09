@@ -53,8 +53,8 @@ function barresSemaines(ss, hauteur, toucher) {
 
 const legende = () => h('div.legende', ...ACTIVITES.map(a => h('span', h('span.carre', { class: a }), T.seance.activites[a])));
 
-/** @param {string} titre @param {string} droite @param {(HTMLElement|false|null|undefined)[]} corps @param {() => void} ouvrir */
-const carte = (titre, droite, corps, ouvrir) => h('button.carte.carte-bouton', { on: { click: ouvrir } },
+/** @param {string} titre @param {string} droite @param {(HTMLElement|false|null|undefined)[]} corps @param {() => void} ouvrir @param {string} [teinte] */
+const carte = (titre, droite, corps, ouvrir, teinte = '') => h('button.carte.carte-bouton', { class: teinte ? `teinte ${teinte}` : '', on: { click: ouvrir } },
   h('h2', titre, h('span.petit', droite)), ...corps, h('span.voir', G.voirDetail));
 
 /**
@@ -97,19 +97,19 @@ export function ongletProgres(racine, nav) {
   const chiffre = (/** @type {string} */ v, /** @type {string} */ l) => h('span', { style: 'display:flex;flex-direction:column;align-items:center;text-align:center' }, h('b', { style: 'font-size:22px' }, v), h('span.petit', l));
 
   return [
-    h('header.entete', h('h1.grand', G.titre), nav.reglages && h('button.icone', { 'aria-label': T.reglages.titre, on: { click: nav.reglages } }, '⋯')),
+    h('header.entete', h('h1.grand', G.titre), nav.reglages && h('button.icone', { 'aria-label': T.plus.titre, on: { click: nav.reglages } }, '⋯')),
     h('div.contenu',
       bandeau(racine, ici),
       carteObjectif(racine, ici),
-      carte(G.niveau, G.niveauDroite, [h('div.niveaux', ...niveaux)], () => detailNiveau(racine, ici)),
-      carte(G.semaines, G.cetteSemaine(hm(cette.total)), [barresSemaines(ss, 64)], () => detailSemaines(racine, nav)),
-      carte(G.corps, G.corpsDroite, corps, () => detailCorps(racine, ici)),
+      carte(G.niveau, G.niveauDroite, [h('div.niveaux', ...niveaux)], () => detailNiveau(racine, ici), 't-niveau'),
+      carte(G.semaines, G.cetteSemaine(hm(cette.total)), [barresSemaines(ss, 64)], () => detailSemaines(racine, nav), 't-semaine'),
+      carte(G.corps, G.corpsDroite, corps, () => detailCorps(racine, ici), 't-corps'),
       carte(majuscule(date(debutMois.getTime(), { month: 'long' })), G.compareDebut(jour, date(avant.getTime(), { month: 'long' })), [
         h('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px' },
           chiffre(String(m.seances), `${G.seancesCourt} · ${ecart(m.seances, mp.seances)}`),
           chiffre(m.reussite === null ? '—' : `${m.reussite} %`, G.reussiteCourt + (m.reussite !== null && mp.reussite !== null ? ` · ${ecart(m.reussite, mp.reussite)}` : '')),
           chiffre(m.meilleur?.eq ?? '—', m.meilleur?.discipline === 'voie' ? G.meilleureVoie : G.meilleurBloc))
-      ], () => { etat.vue = 'mois'; etat.mois = 0; historique(racine, ici); }))
+      ], () => { etat.vue = 'mois'; etat.mois = 0; historique(racine, ici); }, 't-histo'))
   ];
 }
 

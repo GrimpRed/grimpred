@@ -4,7 +4,7 @@
 
 import { h, afficher, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
-import { afficherReglages } from './reglages.js';
+import { afficherPlus } from './plus.js';
 import { ongletSeances, montrerSemaine, semaineCible } from './seances.js';
 import { ongletProgres } from './progres.js';
 import { demarrerSeance, ecranSeance } from './seance.js';
@@ -25,7 +25,7 @@ let minuterie = 0;
  */
 export function afficherPrincipal(racine, onglet = 'seances', actions) {
   const aller = (/** @type {Onglet} */ o) => afficherPrincipal(racine, o, actions);
-  const reglages = () => afficherReglages(racine, { retour: () => aller(onglet), effacer: actions?.effacer ?? (async () => {}) });
+  const reglages = () => afficherPlus(racine, { retour: () => aller(onglet), effacer: actions?.effacer ?? (async () => {}) });
   const nav = { retour: () => aller('seances'), bilan: (/** @type {string} */ id) => ecranBilan(racine, id, () => aller('seances')) };
   const ouvrirSeance = (/** @type {string} */ id) => ecranSeance(racine, id, nav);
   quandOuvrirCarnet(() => aller('seances'));
@@ -63,7 +63,7 @@ export function afficherPrincipal(racine, onglet = 'seances', actions) {
   if (onglet === 'seances') {
     const cible = semaineCible();
     const el = document.getElementById(cible ? `semaine-${cible}` : 'aujourdhui-ancre');
-    const passe = document.querySelector('.semaine-fil:not(.actuelle):not(.future)');
+    const passe = document.querySelector('.semaine-fil.passee');
     if (el && (cible || passe)) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70);
   }
 }
