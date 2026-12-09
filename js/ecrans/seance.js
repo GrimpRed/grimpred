@@ -12,7 +12,7 @@ import { lire } from '../noyau/modele.js';
 import { duree, chrono } from '../noyau/calculs.js';
 import { duJour, seanceDe, etapesDe } from '../noyau/plan.js';
 import { prevues, ligneAFaire, prevueDe } from './programme.js';
-import { COULEURS } from '../noyau/echelles.js';
+import { teinte } from '../noyau/echelles.js';
 import { tuile, nomDuBloc, court } from './tuile.js';
 import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc } from './salles.js';
 import { vibrer } from '../adaptateurs/vibrer.js';
@@ -204,9 +204,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   // fil de séance
   const fil = h('div.fil', { 'aria-label': X.fil },
     h('b.fil-nb', String(ps.length)),
-    ...ps.slice(-7).map(p => {
+    ...ps.slice(-7).reverse().map(p => {  // Q31 : le plus récent à gauche, à côté du compteur
       const b = coffre.trouver(String(lire(p, 'bloc', '')));
-      const c = COULEURS[/** @type {keyof typeof COULEURS} */ (b ? lire(b, 'couleur', 'blanc') : 'blanc')] ?? COULEURS.blanc;
+      const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
       const r = String(lire(p, 'resultat', ''));
       return h('span.mini', { style: `background:${c.fond};color:${c.encre}`, title: b ? nomDuBloc(b) : String(lire(p, 'cote', '')) },
         court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))), h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
@@ -221,7 +221,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   if (choisi || vue.cote) {
     const tous = choisi ? passagesDuBloc(choisi.id) : [];
     const ech = tous.filter(p => lire(p, 'resultat') === 'echec').length;
-    const c = COULEURS[/** @type {keyof typeof COULEURS} */ (choisi ? lire(choisi, 'couleur', 'blanc') : 'blanc')] ?? COULEURS.blanc;
+    const c = teinte(String(choisi ? lire(choisi, 'couleur', 'blanc') : 'blanc'), String(choisi ? lire(choisi, 'nuance', '') : ''));
     bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.noter },
       h('div.tete-panneau',
         h('span.mini.grand', { style: `background:${c.fond};color:${c.encre}` }, court(choisi ? String(lire(choisi, 'niveau', '')) : String(vue.cote))),

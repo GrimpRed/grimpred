@@ -58,13 +58,21 @@ export function assistant(racine, retour, fini) {
   const propose = filRougePropose(parInclinaison('bloc', mesPassages(), coffre.trouver, de, Infinity), causes('bloc', mesPassages(), coffre.trouver, de, Infinity));
   const o = objectifActif();
   const jalonEnCours = o ? etatJalons(jalonsDe(o), mesPassages(), coffre.trouver).find(x => x.enCours) : undefined;
+  // Q29 : s'il y a déjà un bloc en cours ou à venir, le nouveau commence à la suite
+  // (lundi après la fin du dernier), ou en remplace un.
+  const finDe = (/** @type {Element} */ c) => Number(lire(c, 'debut', 0)) + Number(lire(c, 'semaines', 0)) * 7 * JOUR;
+  const prog = programmeActif();
+  const actifs = cycles().filter(c => (!prog || lire(c, 'programme') === prog.id) && finDe(c) > Date.now()).sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0)));
+  const aLaSuite = () => actifs.length ? Math.max(prochainLundi(), finDe(/** @type {Element} */ (actifs.at(-1)))) : prochainLundi();
   /** @type {Plan} */
   const plan = {
     titre: jalonEnCours ? String(lire(jalonEnCours.jalon, 'titre', '')) : C.titreDefaut(cycles().length + 1),
-    debut: prochainLundi(), semaines: 8, jours: joursHabituels(mesSeances()), phases: phasesParDefaut(8),
-    filRouge: propose?.categorie ?? '', feux: feuxParDefaut()
+    debut: aLaSuite(), semaines: 8, jours: joursHabituels(mesSeances()), phases: phasesParDefaut(8),
+    filRouge: propose?.categorie ?? '', feux: feuxParDefaut(), remplace: ''
   };
   const err = h('p.erreur', { role: 'alert' });
+  /** @type {Phase|''} */
+  let pinceau = '';
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
 
   /** @param {Element} m */
@@ -88,6 +96,11 @@ export function assistant(racine, retour, fini) {
       h('p', { style: 'margin:0;line-height:1.45' }, C.assistantAide),
       ms.length > 0 && h('div.groupe', h('span.titre', C.modele), h('div.filtres', ...ms.map(m => h('button.puce', { on: { click: () => depuisModele(m) } }, String(lire(m, 'nom', '')))))),
       h('label.champ', C.titre, titre),
+      actifs.length > 0 && h('div.groupe', h('span.titre', C.placeBloc),
+        h('div.segments', { role: 'group', 'aria-label': C.placeBloc },
+          h('button', { 'aria-pressed': String(!plan.remplace), on: { click: () => { plan.remplace = ''; plan.debut = aLaSuite(); dessiner(); } } }, C.aLaSuite),
+          ...actifs.map(c => h('button', { 'aria-pressed': String(plan.remplace === c.id), on: { click: () => { plan.remplace = c.id; plan.debut = Math.max(prochainLundi(), Number(lire(c, 'debut', 0))); dessiner(); } } }, C.remplacer(String(lire(c, 'titre', '')))))),
+        h('span.petit', { style: 'padding-left:4px' }, plan.remplace ? C.remplacerAide : C.aLaSuiteAide(date(plan.debut, { weekday: 'long', day: 'numeric', month: 'long' })))),
       h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' },
         h('label.champ', C.debut, debut),
         h('label.champ', C.semaines, h('select.choix-liste', { on: { change: (/** @type {Event} */ e) => { plan.semaines = Number(/** @type {HTMLSelectElement} */ (e.target).value); plan.phases = phasesParDefaut(plan.semaines); dessiner(); } } },
@@ -99,8 +112,9 @@ export function assistant(racine, retour, fini) {
             nom.slice(0, 3), h('span.act', a ? T.seance.activites[a] : '—'));
         }))),
       h('div.groupe', h('span.titre', C.phases), h('span.petit', { style: 'padding-left:4px' }, C.phasesAide),
-        h('div.bande-phases', ...plan.phases.map((p, w) => h('button.phase', { class: p, 'aria-label': `${C.semaineN(w + 1)} : ${C.phasesNoms[p]}`, on: { click: () => { plan.phases[w] = PHASES[(PHASES.indexOf(p) + 1) % PHASES.length]; dessiner(); } } }, C.semaineN(w + 1)))),
-        h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px' }, ...PHASES.map(p => h('span.phase', { class: p }, C.phasesNoms[p])))),
+        // Q30 : pinceau — on choisit une phase dans la légende, puis on touche les semaines.
+        h('div.legende-phases', { role: 'group', 'aria-label': C.pinceau }, ...PHASES.map(p => h('button.phase', { class: `${p}${pinceau === p ? ' pinceau' : ''}`, 'aria-pressed': String(pinceau === p), on: { click: () => { pinceau = pinceau === p ? '' : p; dessiner(); } } }, C.phasesNoms[p]))),
+        h('div.bande-phases', ...plan.phases.map((p, w) => h('button.phase', { class: p, 'aria-label': `${C.semaineN(w + 1)} : ${C.phasesNoms[p]}`, on: { click: () => { plan.phases[w] = pinceau || PHASES[(PHASES.indexOf(p) + 1) % PHASES.length]; dessiner(); } } }, C.semaineN(w + 1))))),
       h('div.groupe', h('span.titre', C.filRouge), h('span.petit', { style: 'padding-left:4px' }, C.filRougeAide),
         h('select.choix-liste', { 'aria-label': C.filRouge, on: { change: (/** @type {Event} */ e) => { plan.filRouge = /** @type {HTMLSelectElement} */ (e.target).value; } } },
           h('option', { value: '', selected: !plan.filRouge }, C.aucunFil), ...CATEGORIES.map(c => h('option', { value: c, selected: c === plan.filRouge }, c))),
@@ -132,6 +146,14 @@ function proposition(racine, plan, retour, fini) {
   const creer = async () => {
     let prog = programmeActif();
     if (!prog) prog = await ajouter('programme', { nom: T.plan.titre, debut: plan.debut, actif: true });
+    if (plan.remplace) {
+      const ancien = coffre.trouver(plan.remplace);
+      if (ancien) {
+        const ss = mesSeances();
+        for (const p of prevuesDuCycle(ancien)) if (statut(p, ss) !== 'faite' && statut(p, ss) !== 'en-cours') await changer(p, { supprime: true });
+        await changer(ancien, { supprime: true });
+      }
+    }
     const cycle = await ajouter('cycle', { programme: prog.id, titre: plan.titre.trim(), debut: plan.debut, semaines: plan.semaines, jours: plan.jours, phases: plan.phases, filRouge: plan.filRouge, feux: plan.feux });
     for (const s of seances) await ajouter('prevue', { programme: prog.id, cycle: cycle.id, phase: s.phase, jour: s.jour, activite: s.activite, salle: '', titre: s.titre, consigne: s.consigne, etapes: s.etapes });
     message(C.cree);

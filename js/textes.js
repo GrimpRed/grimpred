@@ -103,11 +103,15 @@ export const T = {
     note: 'Noté : fait aujourd\'hui.', monEtat: 'Où j\'en suis', voirFiche: 'Fiche', etatAide: 'Réussi et Maîtrisé : c\'est toi qui choisis, d\'après « Réussi quand ».'
   },
   cycle: {
+    pinceau: 'Choisir une phase, puis toucher les semaines',
+    placeBloc: 'Où placer ce bloc', aLaSuite: 'À la suite', remplacer: (/** @type {string} */ t) => `Remplacer ${t}`,
+    aLaSuiteAide: (/** @type {string} */ d) => `Il commence le ${d}, après le dernier bloc prévu.`,
+    remplacerAide: 'Les séances à venir de ce bloc sont retirées ; celles déjà faites restent.',
     construire: 'Construire un bloc', assistantAide: 'Un bloc d\'entraînement : des semaines en phases, tes jours, un fil rouge et des feux verts. L\'app propose les séances ; tu valides.',
     modele: 'Partir d\'un modèle', aucunModele: 'aucun', titre: 'Nom du bloc', titreDefaut: (/** @type {number} */ n) => `Bloc ${n}`,
     debut: 'Début (un lundi)', semaines: 'Nombre de semaines', jours: 'Mes jours', joursAide: 'touche un jour pour changer d\'activité',
     joursNoms: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'], repos: 'Repos',
-    phases: 'Phases', phasesAide: 'touche une semaine pour changer sa phase',
+    phases: 'Phases', phasesAide: 'choisis une phase, puis touche les semaines (sans phase choisie, un toucher passe à la suivante)',
     phasesNoms: { decharge: 'Décharge', respiration: 'Respiration', base: 'Base', construction: 'Construction', realisation: 'Réalisation' },
     semaineN: (/** @type {number} */ n) => `S${n}`, filRouge: 'Fil rouge', filRougeAide: 'un thème de la bibliothèque, travaillé à chaque séance de grimpe', aucunFil: 'Aucun',
     propose: (/** @type {string} */ c, /** @type {string} */ r) => `Proposé : ${c} (${r})`, raisons: { devers: 'dévers peu réussi', toit: 'toit peu réussi', dalle: 'dalle peu réussie', vertical: 'vertical peu réussi', technique: 'échecs surtout techniques', bras: 'échecs surtout de bras', tete: 'échecs surtout de tête' },
@@ -189,6 +193,7 @@ export const T = {
     options: 'Séance', supprimerSeance: 'Supprimer la séance', supprimerSeanceAide: 'La séance et ses passages disparaissent du journal.', supprimerOui: 'Oui, supprimer', seanceSupprimee: 'Séance supprimée.'
   },
   salles: {
+    nuance: 'Nuance', nuanceAide: 'appui long : nuances',
     titre: 'Salles', vide: 'Aucune salle pour l\'instant.', aide: 'Ajoute ta salle pour noter tes blocs et tes voies.',
     ajouter: '+ Ajouter une salle', recevoir: 'Recevoir une salle',
     partageAide: 'Une salle se partage en fichier non chiffré : elle ne contient que les blocs et l\'échelle, jamais tes passages.',

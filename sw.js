@@ -1,6 +1,6 @@
 // Écrit par outils/construire.mjs : ne pas modifier à la main.
 // Garde l'app hors ligne. Aucune donnée personnelle ne passe ici : seulement les fichiers de l'app.
-const CACHE = 'grimpred-0.5.1';
+const CACHE = 'grimpred-0.5.2';
 const FICHIERS = [
   "./",
   "./css/app.css",

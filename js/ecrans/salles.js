@@ -9,7 +9,7 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { fusionnerElement } from '../noyau/fusion.js';
-import { MODELES, niveauxDuModele, COMMUNE, COULEURS, INCLINAISONS, estCommune } from '../noyau/echelles.js';
+import { MODELES, niveauxDuModele, COMMUNE, COULEURS, INCLINAISONS, estCommune, NUANCES, teinte } from '../noyau/echelles.js';
 import { exporterSalle, lireSalle } from '../noyau/partageSalle.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
 import { tuile, nomDuBloc } from './tuile.js';
@@ -259,6 +259,7 @@ export function panneauBloc(o, fini) {
   const b = o.bloc;
   const etat = {
     couleur: b ? String(lire(b, 'couleur', 'rose')) : 'rose',
+    nuance: b ? String(lire(b, 'nuance', '')) : '',
     niveau: b ? String(lire(b, 'niveau', '')) : (echelle[Math.floor(echelle.length / 2)]?.n ?? ''),
     inclinaison: b ? String(lire(b, 'inclinaison', 'vertical')) : 'vertical',
     secteur: b ? String(lire(b, 'secteur', '')) : (o.secteur ?? '')
@@ -273,7 +274,27 @@ export function panneauBloc(o, fini) {
     conteneur.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(x === bouton)));
   };
   const zCouleurs = h('div.boites', { role: 'group', 'aria-label': S.couleur, style: 'grid-template-columns:repeat(9,1fr)' });
-  zCouleurs.append(...Object.entries(COULEURS).map(([k, c]) => h('button.pastille-couleur', { class: k === 'blanc' ? 'claire' : '', 'data-v': k, 'aria-label': c.nom, 'aria-pressed': String(etat.couleur === k), style: `background:${c.fond}`, on: { click: basculer(zCouleurs, 'couleur') } })));
+  // Q27 : un appui long sur une couleur ouvre ses nuances (claire · normale · foncée).
+  const zNuances = h('div.boites.nuances', { role: 'group', 'aria-label': S.nuance, style: 'grid-template-columns:repeat(3,1fr)' });
+  const dessinerNuances = (/** @type {boolean} */ ouvert) => {
+    zNuances.replaceChildren(...(ouvert ? Object.keys(NUANCES).filter(n => !(etat.couleur === 'blanc' && n === 'claire')).map(n => {
+      const t = teinte(etat.couleur, n === 'normale' ? '' : n);
+      return h('button.boite.nuance', { 'aria-pressed': String((etat.nuance || 'normale') === n), style: `background:${t.fond};color:${t.encre}`,
+        on: { click: () => { etat.nuance = n === 'normale' ? '' : n; dessinerNuances(true); } } }, t.nom);
+    }) : []));
+  };
+  zCouleurs.append(...Object.entries(COULEURS).map(([k, c]) => {
+    let minuterie = 0, long = false;
+    const choisir = () => { etat.couleur = k; zCouleurs.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (x).dataset.v === k))); };
+    return h('button.pastille-couleur', { class: k === 'blanc' ? 'claire' : '', 'data-v': k, 'aria-label': c.nom, 'aria-pressed': String(etat.couleur === k), style: `background:${c.fond}`,
+      on: {
+        pointerdown: () => { long = false; minuterie = window.setTimeout(() => { long = true; choisir(); dessinerNuances(true); }, 450); },
+        pointerup: () => clearTimeout(minuterie), pointerleave: () => clearTimeout(minuterie),
+        contextmenu: (/** @type {Event} */ e) => e.preventDefault(),
+        click: () => { if (long) return; choisir(); etat.nuance = ''; dessinerNuances(false); }
+      } });
+  }));
+  dessinerNuances(Boolean(etat.nuance));
   const zNiveaux = h('div.boites', { role: 'group', 'aria-label': S.niveau, style: `grid-template-columns:repeat(${Math.min(echelle.length, 9)},1fr)` });
   zNiveaux.append(...echelle.map(x => h('button.boite', { 'data-v': x.n, 'aria-pressed': String(etat.niveau === x.n), on: { click: basculer(zNiveaux, 'niveau') } }, x.n)));
   const zIncl = h('div.boites', { role: 'group', 'aria-label': S.inclinaison, style: 'grid-template-columns:repeat(4,1fr)' });
@@ -284,7 +305,7 @@ export function panneauBloc(o, fini) {
     h('option', { value: '' }, S.sansSecteur), ...secteurs.map(s => h('option', { value: s.id, selected: s.id === etat.secteur }, String(lire(s, 'nom', ''))))));
 
   panneau(b ? S.modifierBloc(o.discipline) : S.nouveauBloc(o.discipline), fermer => [
-    h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', S.couleur), zCouleurs),
+    h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', S.couleur, h('span.petit', { style: 'font-weight:400;margin-left:6px' }, S.nuanceAide)), zCouleurs, zNuances),
     h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', S.niveau), zNiveaux),
     h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', S.inclinaison), zIncl),
     secteurs.length > 0 && selSecteur,

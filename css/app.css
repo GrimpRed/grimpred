@@ -448,3 +448,9 @@ input.texte, textarea.texte, select.choix-liste, .champ input, .champ select { f
 .saisie-mots input { font-size: 16px; }
 .tuile .bas-tuile.avec-incl { align-self: stretch; display: flex; justify-content: space-between; align-items: center; }
 .tuile .cote.longue { line-height: 1.25; padding-top: 0; }
+.boite.nuance { min-height: 44px; font-size: 13px; font-weight: 700; border: none; box-shadow: var(--ombre-btn); }
+.boite.nuance[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--carte), 0 0 0 5px var(--action); }
+.pastille-couleur { -webkit-touch-callout: none; user-select: none; }
+.legende-phases { display: flex; flex-wrap: wrap; gap: 6px; }
+.legende-phases .phase { min-height: 34px; padding: 0 10px; font-size: 13px; font-weight: 700; }
+.legende-phases .phase.pinceau { box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px var(--action); }

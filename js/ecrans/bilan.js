@@ -12,7 +12,7 @@ import { resume, hm } from '../noyau/calculs.js';
 import { resumePlan } from './programme.js';
 import { passagesDe } from './seance.js';
 import { nomDuBloc, court } from './tuile.js';
-import { COULEURS } from '../noyau/echelles.js';
+import { teinte } from '../noyau/echelles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 
@@ -70,12 +70,13 @@ export function ecranBilan(racine, id, retour) {
   dessinerFormes();
 
   // compléter les passages
-  const aPreciser = ps.filter(p => (lire(p, 'resultat') === 'echec' && !lire(p, 'cause', '')) || (lire(p, 'resultat') === 'ok' && !lire(p, 'ressenti', '')));
+  // Q31 : le plus récent en haut
+  const aPreciser = [...ps].reverse().filter(p => (lire(p, 'resultat') === 'echec' && !lire(p, 'cause', '')) || (lire(p, 'resultat') === 'ok' && !lire(p, 'ressenti', '')));
   /** @param {Element} p */
   const lignePassage = (p) => {
     const ok = lire(p, 'resultat') === 'ok';
     const b = coffre.trouver(String(lire(p, 'bloc', '')));
-    const c = COULEURS[/** @type {keyof typeof COULEURS} */ (b ? lire(b, 'couleur', 'blanc') : 'blanc')] ?? COULEURS.blanc;
+    const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
     const choix = ok ? T.seance.ressentis : B.causes;
     const cible = ok ? etat.ressentis : etat.causes;
     const groupe = h('div.rangee', { role: 'group', 'aria-label': ok ? B.aisance : B.cause, style: 'gap:6px' });

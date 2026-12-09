@@ -25,6 +25,7 @@ export const PHASES = /** @type {const} */ (['decharge', 'respiration', 'base', 
  * @property {Phase[]} phases      une par semaine
  * @property {string} filRouge     catégorie de la bibliothèque, ou ''
  * @property {Critere[]} feux
+ * @property {string} [remplace]  bloc remplacé (Q29) : ses séances à venir sont retirées
  */
 
 /**

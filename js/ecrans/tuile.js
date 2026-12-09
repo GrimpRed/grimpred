@@ -5,7 +5,7 @@
 
 import { h } from './dom.js';
 import { lire } from '../noyau/modele.js';
-import { COULEURS, INCLINAISONS, equivalence, estCommune } from '../noyau/echelles.js';
+import { COULEURS, INCLINAISONS, equivalence, estCommune, teinte } from '../noyau/echelles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {import('../noyau/echelles.js').Niveau} Niveau */
@@ -27,7 +27,7 @@ function inclinaison(trace) {
  * @param {Element} bloc
  */
 export function nomDuBloc(bloc) {
-  const c = COULEURS[/** @type {keyof typeof COULEURS} */ (lire(bloc, 'couleur', 'blanc'))]?.nom ?? '';
+  const c = teinte(String(lire(bloc, 'couleur', 'blanc')), String(lire(bloc, 'nuance', ''))).nom;
   const i = INCLINAISONS[/** @type {keyof typeof INCLINAISONS} */ (lire(bloc, 'inclinaison', 'vertical'))]?.nom.toLowerCase() ?? '';
   return `${c} ${lire(bloc, 'niveau', '')} · ${i}`;
 }
@@ -38,13 +38,13 @@ export function nomDuBloc(bloc) {
  * @param {{taille?: 'grande'|'petite', choisie?: boolean, marque?: HTMLElement|null, onclick?: () => void}} [o]
  */
 export function tuile(bloc, echelle, o = {}) {
-  const couleur = COULEURS[/** @type {keyof typeof COULEURS} */ (lire(bloc, 'couleur', 'blanc'))] ?? COULEURS.blanc;
+  const couleur = teinte(String(lire(bloc, 'couleur', 'blanc')), String(lire(bloc, 'nuance', '')));
   const incl = INCLINAISONS[/** @type {keyof typeof INCLINAISONS} */ (lire(bloc, 'inclinaison', 'vertical'))] ?? INCLINAISONS.vertical;
   const niveau = String(lire(bloc, 'niveau', ''));
   const couloir = lire(bloc, 'couloir', '');
   const bas = couloir ? `n° ${couloir}` : (estCommune(echelle) ? '' : `≈ ${equivalence(echelle, niveau) ?? '?'}`);
   return h('button.tuile', {
-    class: [o.taille === 'grande' ? 'grande' : '', o.choisie ? 'choisie' : '', couleur === COULEURS.blanc ? 'claire' : ''].join(' '),
+    class: [o.taille === 'grande' ? 'grande' : '', o.choisie ? 'choisie' : '', couleur.fond === COULEURS.blanc.fond ? 'claire' : ''].join(' '),
     style: `background:${couleur.fond};color:${couleur.encre}`,
     'aria-label': `${nomDuBloc(bloc)}${bas ? ', ' + bas : ''}`,
     'aria-pressed': o.choisie ? 'true' : undefined,

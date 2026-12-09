@@ -86,3 +86,33 @@ export const COULEURS = /** @type {const} */ ({
   orange: { nom: 'Orange', fond: '#F09A3E', encre: '#151515' },
   blanc: { nom: 'Blanc', fond: '#FFFFFF', encre: '#151515' }
 });
+
+/** Nuances d'une couleur de prise (Q27) : appui long sur la couleur. */
+export const NUANCES = /** @type {const} */ ({ claire: 'clair', normale: '', foncee: 'foncé' });
+
+/** @param {string} hex @param {string} vers @param {number} t */
+function melanger(hex, vers, t) {
+  const a = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const b = [1, 3, 5].map(i => parseInt(vers.slice(i, i + 2), 16));
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+/** @param {string} hex */
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+
+/**
+ * Couleur affichée d'une prise, avec sa nuance (Q27) ; l'encre (noire ou
+ * blanche) est choisie pour le meilleur contraste.
+ * @param {string} couleur clé de COULEURS @param {string} [nuance] 'claire' | 'foncee' | ''
+ * @returns {{nom: string, fond: string, encre: string}}
+ */
+export function teinte(couleur, nuance = '') {
+  const c = COULEURS[/** @type {keyof typeof COULEURS} */ (couleur)] ?? COULEURS.blanc;
+  if (nuance !== 'claire' && nuance !== 'foncee') return c;
+  const fond = nuance === 'claire' ? melanger(c.fond, '#FFFFFF', couleur === 'noir' ? .45 : .45) : melanger(c.fond, '#000000', couleur === 'blanc' ? .18 : .35);
+  const L = luminance(fond);
+  const encre = (L + .05) / (luminance('#151515') + .05) >= 1.05 / (L + .05) ? '#151515' : '#FFFFFF';
+  return { nom: `${c.nom} ${NUANCES[nuance]}`, fond, encre };
+}

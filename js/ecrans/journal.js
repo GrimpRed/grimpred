@@ -9,7 +9,7 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { duree, hm, lundi, resume, JOUR } from '../noyau/calculs.js';
-import { COULEURS } from '../noyau/echelles.js';
+import { teinte } from '../noyau/echelles.js';
 import { passagesDe, panneauDouleur } from './seance.js';
 import { ecranBilan, EFFORT } from './bilan.js';
 import { nomDuBloc, tuile, court } from './tuile.js';
@@ -151,9 +151,9 @@ export function seancePassee(racine, id, retour, o = {}) {
         `${T.seance.zones[/** @type {keyof typeof T.seance.zones} */ (lire(d, 'zone', 'autre'))]} ${T.seance.cotes[/** @type {keyof typeof T.seance.cotes} */ (lire(d, 'cote', 'gauche'))].toLowerCase()} : ${lire(d, 'intensite', 0)}/10`))),
       (act === 'bloc' || act === 'voie') && h('section.repli', { 'open-repli': '' },
         h('div.tete', { style: 'min-height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, J.passages), h('span.resume', J.toucherModifier)),
-        ...ps.map(p => {
+        ...[...ps].reverse().map(p => {  // Q31 : le plus récent en haut
           const b = coffre.trouver(String(lire(p, 'bloc', '')));
-          const c = COULEURS[/** @type {keyof typeof COULEURS} */ (b ? lire(b, 'couleur', 'blanc') : 'blanc')] ?? COULEURS.blanc;
+          const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
           const res = String(lire(p, 'resultat', ''));
           return h('button.ligne', { on: { click: () => modifierPassage(p) } },
             h('span.petit', { style: 'width:40px' }, heure(Number(lire(p, 'heure', 0)))),
