@@ -10,6 +10,7 @@ import { ongletProgres } from './progres.js';
 import { demarrerSeance, ecranSeance } from './seance.js';
 import { ecranBilan } from './bilan.js';
 import { seanceEnCours } from '../session.js';
+import { quandOuvrirCarnet } from './coach.js';
 import { duree, hm } from '../noyau/calculs.js';
 
 /** @typedef {'seances'|'evolution'} Onglet */
@@ -27,6 +28,7 @@ export function afficherPrincipal(racine, onglet = 'seances', actions) {
   const reglages = () => afficherReglages(racine, { retour: () => aller(onglet), effacer: actions?.effacer ?? (async () => {}) });
   const nav = { retour: () => aller('seances'), bilan: (/** @type {string} */ id) => ecranBilan(racine, id, () => aller('seances')) };
   const ouvrirSeance = (/** @type {string} */ id) => ecranSeance(racine, id, nav);
+  quandOuvrirCarnet(() => aller('seances'));
 
   /** @type {Record<Onglet, () => HTMLElement[]>} */
   const vues = {

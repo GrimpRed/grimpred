@@ -4,10 +4,12 @@
 // « + cote sans bloc », ressenti 5 s après ✓, chrono avec pause, minuteur de
 // repos, douleur, fin de séance → bilan. Jamais de message après un passage.
 
-import { h, afficher, picto, PICTOS, panneau } from './dom.js';
+import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet } from '../session.js';
+import { ajouter, changer, monCarnet, choisirCarnet, proprietaire } from '../session.js';
+import { estCoach, grimpeurs, grimpeurDe, pastille } from './coach.js';
+import { nouvelId } from '../noyau/ids.js';
 import { lire } from '../noyau/modele.js';
 import { duree, chrono } from '../noyau/calculs.js';
 import { duJour, seanceDe, etapesDe } from '../noyau/plan.js';
@@ -61,13 +63,22 @@ export function demarrerSeance(fini, prevueChoisie) {
   const choixPlan = duJourListe.length > 0 || prevueChoisie;
   const derniere = coffre.liste('seance').filter(s => s.carnet === monCarnet() && lire(s, 'prochaineFois', '')).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
+  // v0.6 : séance de groupe (coach) — les carnets des grimpeurs présents.
+  /** @type {Set<string>} */
+  const groupe = new Set();
+  const avecGroupe = estCoach() && grimpeurs().length > 0;
   const dessiner = () => {
     const avecSalle = etat.activite === 'bloc' || etat.activite === 'voie';
     const sallesOk = salles.filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite)));
     if (avecSalle && !sallesOk.some(s => s.id === etat.salle)) etat.salle = sallesOk[0]?.id ?? '';
     const options = prevueChoisie ? [prevueChoisie] : duJourListe;
     zone.replaceChildren(...[
-      choixPlan && h('div.segments', { role: 'group', 'aria-label': T.plan.suivre },
+      avecGroupe && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', T.coach.groupe),
+        h('div.rangee-initiales', { role: 'group', 'aria-label': T.coach.groupe },
+          ...[proprietaire(), ...grimpeurs().map(g => String(lire(g, 'carnetId', '')))].map(c => h('button.initiale-btn', { 'aria-pressed': String(groupe.has(c)), 'aria-label': c === proprietaire() ? T.coach.monCarnet : String(lire(/** @type {Element} */ (grimpeurDe(c)), 'prenom', '')),
+            on: { click: () => { if (groupe.has(c)) groupe.delete(c); else groupe.add(c); dessiner(); } } }, pastille(grimpeurDe(c), groupe.has(c)), h('span', c === proprietaire() ? T.coach.monCarnet : String(lire(/** @type {Element} */ (grimpeurDe(c)), 'prenom', '')))))),
+        groupe.size > 0 && h('span.petit', T.coach.groupeAide)),
+      groupe.size === 0 && choixPlan && h('div.segments', { role: 'group', 'aria-label': T.plan.suivre },
         ...options.map(p => h('button', { 'aria-pressed': String(etat.prevue?.id === p.id), on: { click: () => { suivrePlan(p); dessiner(); } } }, String(lire(p, 'titre', T.plan.suivre)))),
         h('button', { 'aria-pressed': String(!etat.prevue), on: { click: () => { etat.prevue = undefined; dessiner(); } } }, T.plan.libre)),
       etat.prevue && h('span.petit', [T.plan.nEtapes(etapesDe(etat.prevue).length), String(lire(etat.prevue, 'consigne', ''))].filter(Boolean).join(' · ')),
@@ -89,6 +100,18 @@ export function demarrerSeance(fini, prevueChoisie) {
     derniere && h('div.rappel', { style: 'padding:10px 12px;gap:2px' }, h('b', X.pourAujourdhui), h('span', String(lire(derniere, 'prochaineFois', '')))),
     h('button.btn.principal', { style: 'min-height:56px', on: { click: async () => {
       const avecSalle = etat.activite === 'bloc' || etat.activite === 'voie';
+      if (groupe.size > 0) {
+        const g = nouvelId();
+        const ici = monCarnet();
+        /** @type {Element[]} */
+        const crees = [];
+        for (const c of groupe) {
+          choisirCarnet(c);
+          crees.push(await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false, prevue: '', etapesFaites: [], etapesPlusTard: [], groupe: g }));
+        }
+        choisirCarnet(ici);
+        fermer(); fini(crees[0]); return;
+      }
       const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false, prevue: etat.prevue?.id ?? '', etapesFaites: [], etapesPlusTard: [] });
       fermer(); fini(s);
     } } }, X.commencer)
@@ -135,6 +158,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   clearInterval(minuterie);
   const seance = coffre.trouver(id);
   if (!seance || lire(seance, 'fin', 0)) { nav.retour(); return; }
+  choisirCarnet(seance.carnet);   // ce qui est noté va dans le carnet de cette séance (v0.6)
+  const groupeId = String(lire(seance, 'groupe', ''));
+  const membres = groupeId ? coffre.liste('seance').filter(x => lire(x, 'groupe', '') === groupeId && !lire(x, 'fin', 0)) : [];
   const act = /** @type {Activite} */ (lire(seance, 'activite', 'bloc'));
   const grimpe = act === 'bloc' || act === 'voie';
   const salle = grimpe ? coffre.trouver(String(lire(seance, 'salle', ''))) : undefined;
@@ -242,7 +268,11 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   } else {
     bas = h('div.bas.rangee',
       h('button.btn.douleur', { on: { click: douleur } }, picto(PICTOS.douleur, { taille: 18, trait: 2.6 }), X.douleur),
-      h('button.btn.principal', { on: { click: async () => { clearInterval(minuterie); await changer(seance, { fin: Date.now() }); nav.bilan(id); } } }, X.fin));
+      h('button.btn.principal', { on: { click: async () => {
+        clearInterval(minuterie);
+        if (membres.length > 1) { for (const m of membres) await changer(m, { fin: Date.now() }); message(T.coach.groupeFin); nav.retour(); return; }
+        await changer(seance, { fin: Date.now() }); nav.bilan(id);
+      } } }, X.fin));
   }
 
   afficher(racine, h('section.ecran.seance',
@@ -260,6 +290,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
           h('button.btn.moyen', { on: { click: pause } }, enPause ? X.reprendre : X.pause),
           h('button.btn.moyen', { on: { click: repos } }, X.reposBtn), affRepos)),
       act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
+      membres.length > 1 && h('div.rangee-initiales', { role: 'group', 'aria-label': T.coach.pourQui },
+        ...membres.map(m => { const g = grimpeurDe(m.carnet); const nom = g ? String(lire(g, 'prenom', '')) : T.coach.monCarnet;
+          return h('button.initiale-btn', { 'aria-pressed': String(m.id === id), 'aria-label': nom, on: { click: () => { clearInterval(minuterie); ecranSeance(racine, m.id, nav, { secteur: vue.secteur }); } } }, pastille(g, m.id === id), h('span', nom)); })),
       ligneAFaire(seance, () => ici({})),
       grimpe && fil,
       grimpe && secteurs.length > 0 && h('div.segments', { role: 'group', 'aria-label': T.salles.secteurs },

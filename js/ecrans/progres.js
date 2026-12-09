@@ -3,6 +3,7 @@
 // en v0.3 (Q20 = C). Les calculs sont dans noyau/progres.js.
 
 import { h, afficher, picto, PICTOS } from './dom.js';
+import { bandeau } from './coach.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { monCarnet } from '../session.js';
@@ -98,6 +99,7 @@ export function ongletProgres(racine, nav) {
   return [
     h('header.entete', h('h1.grand', G.titre), nav.reglages && h('button.icone', { 'aria-label': T.reglages.titre, on: { click: nav.reglages } }, '⋯')),
     h('div.contenu',
+      bandeau(racine, ici),
       carteObjectif(racine, ici),
       carte(G.niveau, G.niveauDroite, [h('div.niveaux', ...niveaux)], () => detailNiveau(racine, ici)),
       carte(G.semaines, G.cetteSemaine(hm(cette.total)), [barresSemaines(ss, 64)], () => detailSemaines(racine, nav)),

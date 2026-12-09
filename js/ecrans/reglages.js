@@ -6,7 +6,8 @@ import * as theme from '../adaptateurs/theme.js';
 import * as coffre from '../stockage/coffre.js';
 import { lire } from '../noyau/modele.js';
 import { VERSION } from '../version.js';
-import { changer } from '../session.js';
+import { changer, proprietaire } from '../session.js';
+import { estCoach, ecranGrimpeurs, ecranMonCoach, recevoir } from './coach.js';
 import { COMMUNE } from '../noyau/echelles.js';
 import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, ouvrirSauvegarde, ecranResume, integrer, chargerEtat } from './sauvegarde.js';
 import { revoirCle, creerCle } from './secours.js';
@@ -21,7 +22,7 @@ import { message } from './dom.js';
 export async function afficherReglages(racine, o) {
   const t = await theme.lire();
   const m = await coffre.meta();
-  const profil = coffre.liste('profil')[0];
+  const profil = coffre.liste('profil').find(p => p.carnet === proprietaire());
   const prenom = profil ? lire(profil, 'prenom', '') : '';
 
   const disc = profil ? String(lire(profil, 'discipline', 'bloc')) : 'bloc';
@@ -80,6 +81,13 @@ export async function afficherReglages(racine, o) {
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: o.retour } }, '‹'), h('h1', T.reglages.titre)),
     h('div.contenu',
+      h('div.groupe', h('span.titre', T.coach.suivi),
+        h('div.lignes',
+          h('button.ligne', { role: 'switch', 'aria-checked': String(estCoach()), on: { click: async () => { if (profil) await changer(profil, { coach: !estCoach() }); ici(); } } },
+            h('span.lib', T.coach.jeSuisCoach, h('span.petit', T.coach.jeSuisCoachAide)), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(estCoach()) })),
+          estCoach() && ligne(T.coach.mesGrimpeurs, '', () => ecranGrimpeurs(racine, ici)),
+          ligne(T.coach.monCoach, '', () => ecranMonCoach(racine, ici)),
+          ligne(T.coach.recevoir, '', () => recevoir(racine, ici)))),
       h('div.groupe', h('span.titre', R.mesSalles),
         h('div.lignes',
           ...salles.sort((a, b) => String(lire(a, 'nom', '')).localeCompare(String(lire(b, 'nom', '')), 'fr')).map(x =>

@@ -184,6 +184,16 @@ export async function enregistrer(el) {
 }
 
 /**
+ * Retire des éléments du téléphone, sans marque de suppression (fin de suivi :
+ * le carnet d'un grimpeur quitte le téléphone du coach).
+ * @param {string[]} ids
+ */
+export async function retirer(ids) {
+  await B.effacerElements(ids);
+  for (const id of ids) elements.delete(id);
+}
+
+/**
  * Éléments d'un type, sans les supprimés.
  * @param {string} type
  * @returns {Element[]}

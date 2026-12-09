@@ -8,7 +8,7 @@ import { nouvelId } from './ids.js';
 export const FORMAT = 1;
 
 /**
- * @typedef {'profil'|'salle'|'secteur'|'bloc'|'seance'|'passage'|'douleur'|'projet'|'programme'|'prevue'|'objectif'|'jalon'|'cycle'|'modele'|'exercice'} TypeElement
+ * @typedef {'profil'|'salle'|'secteur'|'bloc'|'seance'|'passage'|'douleur'|'projet'|'programme'|'prevue'|'objectif'|'jalon'|'cycle'|'modele'|'exercice'|'identite'|'lien'|'grimpeur'} TypeElement
  */
 
 /**
@@ -31,7 +31,8 @@ export const FORMAT = 1;
 export const FAMILLE = /** @type {const} */ ({
   profil: 'journal', seance: 'journal', passage: 'journal', douleur: 'journal', projet: 'journal',
   programme: 'coach', prevue: 'coach', objectif: 'coach', jalon: 'coach', cycle: 'coach', modele: 'coach', exercice: 'journal',
-  salle: 'commun', secteur: 'commun', bloc: 'commun'
+  salle: 'commun', secteur: 'commun', bloc: 'commun',
+  identite: 'local', lien: 'local', grimpeur: 'local'   // ne quittent jamais le téléphone (v0.6)
 });
 
 /** Champs qui sont des données de santé (D3) : jamais partagés sans accord. */

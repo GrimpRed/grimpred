@@ -61,6 +61,12 @@ export async function ecrireChiffre(enreg) {
   await attendre((await magasinDe('elements', 'readwrite')).put(enreg));
 }
 
+/** Efface des éléments chiffrés (carnet retiré du téléphone du coach, v0.6). @param {string[]} ids */
+export async function effacerElements(ids) {
+  const m = await magasinDe('elements', 'readwrite');
+  await Promise.all(ids.map(id => attendre(m.delete(id))));
+}
+
 /** Efface toute la base (Réglages · Effacer toutes mes données). */
 export async function effacerTout() {
   const db = await base();

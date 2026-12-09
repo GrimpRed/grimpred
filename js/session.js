@@ -8,24 +8,32 @@ import { creer, modifier } from './noyau/modele.js';
 /** @typedef {import('./noyau/modele.js').Element} Element */
 /** @typedef {import('./noyau/modele.js').TypeElement} TypeElement */
 
-/** @type {string} */
+/** Le carnet du propriétaire du téléphone (celui qui écrit). @type {string} */
+let proprio = '';
+/** Le carnet affiché (v0.6 : un coach peut ouvrir le carnet d'un grimpeur). @type {string} */
 let carnet = '';
 
 export async function chargerSession() {
-  carnet = (await lireMeta('carnet')) ?? '';
+  proprio = carnet = (await lireMeta('carnet')) ?? '';
 }
 
-/** @param {string} c */
-export function fixerCarnet(c) { carnet = c; }
+/** @param {string} c le carnet du propriétaire */
+export function fixerCarnet(c) { proprio = carnet = c; }
 
+/** Le carnet affiché : c'est là que tout se lit et s'écrit. */
 export function monCarnet() { return carnet; }
+/** Le carnet du propriétaire du téléphone. */
+export function proprietaire() { return proprio; }
+/** Le coach ouvre le carnet d'un grimpeur (ou revient au sien). @param {string} c */
+export function choisirCarnet(c) { carnet = c || proprio; }
+export function estMonCarnet() { return carnet === proprio; }
 
 /**
  * @param {TypeElement} type
  * @param {Record<string, unknown>} valeurs
  */
 export async function ajouter(type, valeurs) {
-  const el = creer(type, valeurs, { carnet, auteur: carnet });
+  const el = creer(type, valeurs, { carnet, auteur: proprio });
   await coffre.enregistrer(el);
   return el;
 }
@@ -35,9 +43,21 @@ export async function ajouter(type, valeurs) {
  * @param {Record<string, unknown>} valeurs
  */
 export async function changer(el, valeurs) {
-  const nouveau = modifier(el, valeurs, { auteur: carnet });
+  const nouveau = modifier(el, valeurs, { auteur: proprio });
   await coffre.enregistrer(nouveau);
   return nouveau;
+}
+
+/**
+ * Crée un élément dans le carnet du propriétaire (identité, liens, registre du coach),
+ * quel que soit le carnet affiché.
+ * @param {TypeElement} type
+ * @param {Record<string, unknown>} valeurs
+ */
+export async function ajouterChezMoi(type, valeurs) {
+  const el = creer(type, valeurs, { carnet: proprio, auteur: proprio });
+  await coffre.enregistrer(el);
+  return el;
 }
 
 /** La séance en cours de ce carnet (au plus une), ou undefined. */

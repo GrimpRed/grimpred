@@ -16,6 +16,7 @@ import { prevues, programmeActif, editeurPrevue, ecranProgramme } from './progra
 import { cycleEnCours, prevuesDuCycle, assistant } from './assistant.js';
 import { ecranBibliotheque } from './bibliotheque.js';
 import { lignesRappel } from './sauvegarde.js';
+import { bandeau } from './coach.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'bloc'|'voie'|'maison'|'course'} Activite */
@@ -179,6 +180,7 @@ export function ongletSeances(racine, nav) {
       h('button.btn.tonal.petit-btn', { on: { click: () => document.getElementById('cette-semaine')?.scrollIntoView({ block: 'start', behavior: 'smooth' }) } }, S.aujourdhuiBouton),
       h('button.icone', { 'aria-label': T.reglages.titre, on: { click: nav.reglages } }, '⋯')),
     h('div.contenu',
+      bandeau(racine, nav.revenir),
       tete,
       h('div.rangee', h('button.btn.tonal', { on: { click: () => nouvelleSeancePassee(racine, nav.revenir) } }, T.journal.plusSeancePassee),
         h('button.btn.tonal', { on: { click: () => vueMois(racine, nav.revenir) } }, S.vueMois)),
