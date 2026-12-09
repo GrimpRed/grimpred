@@ -1,11 +1,12 @@
-// Les trois onglets (organisation A) : Aujourd'hui · Journal · Salles.
+// Les quatre onglets (organisation A, Q19) : Aujourd'hui · Journal · Progrès · Salles.
 // Aujourd'hui : rappels, ma semaine, mon niveau, Commencer (ou Reprendre).
 
 import { h, afficher, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import { afficherReglages } from './reglages.js';
 import { ongletSalles } from './salles.js';
-import { ongletJournal } from './journal.js';
+import { ongletJournal, montrerSemaine } from './journal.js';
+import { ongletProgres } from './progres.js';
 import { demarrerSeance, ecranSeance } from './seance.js';
 import { ecranBilan } from './bilan.js';
 import * as coffre from '../stockage/coffre.js';
@@ -14,7 +15,7 @@ import { lire } from '../noyau/modele.js';
 import { duree, hm, lundi, niveauConsolide, JOUR } from '../noyau/calculs.js';
 import { lignesRappel } from './sauvegarde.js';
 
-/** @typedef {'aujourdhui'|'journal'|'salles'} Onglet */
+/** @typedef {'aujourdhui'|'journal'|'progres'|'salles'} Onglet */
 /** @typedef {import('../noyau/modele.js').Element} Element */
 
 /**
@@ -32,6 +33,7 @@ export function afficherPrincipal(racine, onglet = 'aujourdhui', actions) {
   const vues = {
     aujourdhui: () => vueAujourdhui(racine, options, ouvrirSeance, nav.bilan, () => aller('aujourdhui')),
     journal: () => ongletJournal(racine, () => aller('journal')),
+    progres: () => ongletProgres(racine, { retour: () => aller('progres'), journal: (l) => { montrerSemaine(l); aller('journal'); } }),
     salles: () => ongletSalles(racine, () => aller('salles'))
   };
 
@@ -43,6 +45,7 @@ export function afficherPrincipal(racine, onglet = 'aujourdhui', actions) {
     h('nav.onglets', { 'aria-label': 'Onglets' },
       bouton('aujourdhui', T.onglets.aujourdhui, PICTOS.aujourdhui),
       bouton('journal', T.onglets.journal, PICTOS.journal),
+      bouton('progres', T.onglets.progres, PICTOS.progres),
       bouton('salles', T.onglets.salles, PICTOS.salles))));
 }
 

@@ -47,7 +47,35 @@ export const T = {
     faceidEchec: 'Face ID n\'a pas ouvert l\'app. Utilise ton code.'
   },
   attente: 'Un instant…',
-  onglets: { aujourdhui: "Aujourd'hui", journal: 'Journal', salles: 'Salles' },
+  onglets: { aujourdhui: "Aujourd'hui", journal: 'Journal', progres: 'Progrès', salles: 'Salles' },
+  progres: {
+    titre: 'Progrès', voirDetail: 'Voir le détail ›',
+    niveau: 'Mon niveau', niveauDroite: 'consolidé · 4 semaines',
+    vers: (/** @type {string} */ s, /** @type {number} */ n, /** @type {number} */ r, /** @type {string} */ d) => `vers ${s} : ${n} ${d === 'voie' ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} sur ${r}`,
+    pourUnNiveau: (/** @type {number} */ n, /** @type {number} */ r, /** @type {string} */ d) => `${n} ${d === 'voie' ? (n > 1 ? 'voies réussies' : 'voie réussie') : (n > 1 ? 'blocs réussis' : 'bloc réussi')} sur ${r} pour un niveau`,
+    sommet: 'au sommet de l\'échelle', depuis: (/** @type {string} */ j) => `depuis le ${j}`, depart: 'niveau de départ', aucun: 'pas encore de niveau',
+    regle: (/** @type {number} */ n, /** @type {string} */ d) => `Règle : la plus haute cote réussie sur ${n} ${d === 'voie' ? 'voies' : 'blocs'} différent${n > 1 ? 's' : ''} en 4 semaines.`,
+    semaines: 'Mes semaines', cetteSemaine: (/** @type {string} */ d) => `cette semaine ${d}`,
+    corps: 'Mon corps', corpsDroite: '4 dernières semaines', aucuneDouleur: 'Aucune douleur notée.',
+    max: (/** @type {number} */ m) => `max ${m}`, passee: 'passée',
+    compare: (/** @type {string} */ m) => `comparé à ${m}`, compareDebut: (/** @type {number} */ j, /** @type {string} */ m) => j <= 1 ? `comparé au 1er ${m}` : `comparé au 1–${j} ${m}`, seancesCourt: 'séances', reussiteCourt: 'réussite', meilleurBloc: 'meilleur bloc', meilleureVoie: 'meilleure voie',
+    // détail niveau
+    parCote: 'Réussis / essayés par cote · 8 semaines', parIncl: 'Réussite par inclinaison · 8 semaines', causes: 'Pourquoi ça ne passe pas · 8 semaines',
+    nonDit: 'non dit', rien: 'Rien de noté sur ces 8 semaines.', sur: (/** @type {number} */ a, /** @type {number} */ b) => `${a} sur ${b}`,
+    // détail semaines
+    huit: '8 dernières semaines', tempsActivite: 'temps par activité', moyenne: 'Moyenne', moyenneAide: 'séances et temps par semaine',
+    cette: 'Cette semaine', plusChargee: 'Semaine la plus chargée', effortMoyen: 'Effort moyen', effortAide: 'sur 10, d\'après les bilans', toucherSemaine: 'Toucher une semaine ouvre ses séances dans le Journal.',
+    semaineDu: (/** @type {string} */ d) => `semaine du ${d}`,
+    // détail corps
+    sante: 'Données de santé : restent sur ton téléphone.', douleurs8: 'Douleurs · 8 semaines', derniere: (/** @type {string} */ j) => `dernière ${j}`,
+    // historique
+    historique: 'Historique', mois: 'Mois', annee: 'Année', moisPrecedent: 'Mois précédent', moisSuivant: 'Mois suivant', anneePrecedente: 'Année précédente', anneeSuivante: 'Année suivante',
+    seances: 'Séances', temps: 'Temps', passages: 'Passages', dontReussis: 'dont réussis', reussite: 'Réussite', meilleur: 'Meilleur réussi', aucunReussi: 'aucun',
+    nouveau: 'nouveau', toucherJour: 'Toucher un jour ouvre la séance.',
+    parMois: 'Séances par mois', niveauAuDessus: 'au-dessus : niveau consolidé', depuisDebut: 'Depuis le début', niveauEvol: 'Niveau',
+    deA: (/** @type {string} */ a, /** @type {string} */ b) => `${a} → ${b}`, douleursAnnee: 'Douleurs notées', toucherMois: 'Toucher un mois ouvre son historique.',
+    pasEncoreDonnees: 'Pas encore de séance.'
+  },
   aujourdhui: {
     titre: "Aujourd'hui",
     semaine: 'Ma semaine', semaineResume: (/** @type {number} */ n, /** @type {string} */ d) => n ? `${n} séance${n > 1 ? 's' : ''} · ${d}` : 'aucune séance',

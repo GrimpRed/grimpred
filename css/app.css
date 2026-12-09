@@ -291,3 +291,43 @@ button.jour-cal { border-color: var(--trait); }
 .btn.petit-principal { width: auto; height: 40px; min-height: 40px; padding: 0 14px; font-size: 14px; flex: none; }
 .saisie-mots input:focus { outline: none; }
 .saisie-mots label:focus-within { box-shadow: 0 0 0 2px var(--action); }
+/* v0.3 · Progrès */
+.carte-bouton { border: none; width: 100%; text-align: left; color: var(--encre); font: inherit; gap: 10px; }
+.carte-bouton .voir { align-self: flex-end; font-size: 14px; font-weight: 700; color: var(--action-texte); }
+.jauge { height: 6px; border-radius: 3px; background: var(--creux); overflow: hidden; }
+.jauge > span { display: block; height: 100%; border-radius: 3px; }
+.jauge > .bloc, .barre-mois .bloc { background: var(--bloc); } .jauge > .voie { background: var(--voie); }
+.barres-sem { display: flex; gap: 6px; align-items: flex-end; }
+.col-sem { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 4px; border: none; background: transparent; padding: 0; color: var(--encre); font: inherit; }
+button.col-sem { border-radius: 6px; }
+.pile { display: flex; flex-direction: column-reverse; gap: 2px; justify-content: flex-start; }
+.pile > span { border-radius: 3px; }
+.pile .bloc, .carre.bloc, .barres-mois .barre.bloc { background: var(--bloc); }
+.pile .voie, .carre.voie, .barres-mois .barre.voie { background: var(--voie); }
+.pile .maison, .carre.maison { background: var(--maison); }
+.pile .course, .carre.course { background: var(--course); }
+.etiquette-sem { font-size: 11px; color: var(--gris); text-align: center; white-space: nowrap; }
+.etiquette-sem.en-cours { font-weight: 800; color: var(--encre); }
+.legende { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; }
+.legende > span { display: flex; align-items: center; gap: 5px; }
+.carre { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.ligne-douleur { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.ligne-douleur .point { width: 10px; height: 10px; border-radius: 5px; background: var(--douleur); flex: none; }
+.ligne-douleur .point.passee { background: transparent; border: 2px solid var(--gris); box-sizing: border-box; }
+.ligne-cote { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.barre-cote { flex: 1; height: 22px; border-radius: 6px; background: var(--creux); overflow: hidden; }
+.barre-cote > span { display: block; height: 100%; background: var(--ok); }
+.barre-incl { flex: 1; height: 10px; border-radius: 5px; background: var(--creux); overflow: hidden; }
+.barre-incl > span { display: block; height: 100%; border-radius: 5px; background: var(--encre); }
+.etiquette-cause { padding: 6px 10px; border-radius: 10px; background: var(--creux); font-size: 14px; }
+.frise-douleur { position: relative; height: 24px; border-radius: 6px; background: var(--creux); }
+.frise-douleur > span { position: absolute; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--douleur); }
+.frise-douleur > span.passee { background: transparent; border: 2px solid var(--gris); width: 10px !important; height: 10px !important; }
+.jour-hist { height: 34px; border-radius: 8px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; font: 600 13px Inter, sans-serif; color: var(--encre); padding: 0; }
+button.jour-hist { color: #fff; font-weight: 800; }
+button.jour-hist.bloc { background: var(--bloc); } button.jour-hist.voie { background: var(--voie); }
+button.jour-hist.maison { background: var(--maison); } button.jour-hist.course { background: var(--course); }
+.barres-mois { display: flex; gap: 4px; align-items: flex-end; height: 118px; }
+.col-mois { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; border: none; background: transparent; padding: 0; color: var(--encre); font: inherit; height: 100%; }
+.col-mois .niv { font-size: 11px; font-weight: 800; min-height: 14px; }
+.col-mois .barre { width: 100%; border-radius: 4px; background: var(--creux); }

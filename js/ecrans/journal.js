@@ -21,6 +21,9 @@ const J = T.journal;
 /** @type {{vue: 'semaines'|'mois', ouvertes: Set<number>, mois: number}} */
 const etat = { vue: 'semaines', ouvertes: new Set(), mois: 0 };
 
+/** Ouvre le Journal sur une semaine (depuis Progrès). @param {number} l lundi de la semaine */
+export function montrerSemaine(l) { etat.vue = 'semaines'; etat.ouvertes.add(l); }
+
 const mesSeances = () => coffre.liste('seance').filter(s => s.carnet === monCarnet() && lire(s, 'fin', 0))
   .sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
 
