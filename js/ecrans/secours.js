@@ -67,8 +67,13 @@ function verifier(racine, mots, o) {
   const suggestions = h('div.suggestions', { 'aria-live': 'polite' });
   /** @type {HTMLInputElement[]} */
   const champs = positions.map(p => /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', 'aria-label': K.motN(p + 1) })));
-  const btn = /** @type {HTMLButtonElement} */ (h('button.btn.principal', { disabled: true }, K.verifierBtn));
-  const maj = () => { btn.disabled = !champs.every(c => reconnaitre(c.value)); };
+  const btn = /** @type {HTMLButtonElement} */ (h('button.btn.principal', { disabled: true }, K.encoreMots(3)));
+  // B7 : désactivé, le bouton dit ce qui manque
+  const maj = () => {
+    const manque = champs.filter(c => !reconnaitre(c.value)).length;
+    btn.disabled = manque > 0;
+    btn.textContent = manque > 0 ? K.encoreMots(manque) : K.verifierBtn;
+  };
   champs.forEach((c, i) => {
     c.addEventListener('input', () => {
       err.textContent = '';

@@ -103,6 +103,60 @@ export async function ouvrirSans() {
   try { await ouvrirAvec(e.cle, e); return true; } catch { return false; }
 }
 
+
+/**
+ * Clé principale en octets, retrouvée avec le code (pour changer d'enveloppe).
+ * @param {string} code
+ * @returns {Promise<Uint8Array<ArrayBuffer>|null>}
+ */
+async function bruteParCode(code) {
+  const e = (await meta())?.enveloppes.code;
+  if (!e) return null;
+  try { return new Uint8Array(await C.dechiffrerOctets(await C.cleDepuisCode(code, e.sel, e.iterations), e)); } catch { return null; }
+}
+
+/**
+ * Change le code (R14) : seule l'enveloppe du code change ; Face ID et les
+ * sauvegardes (clé de secours) ne bougent pas. Renvoie false si l'ancien code est faux.
+ * @param {string} ancien @param {string} nouveau @param {number} [iterations]
+ */
+export async function changerCode(ancien, nouveau, iterations = C.ITERATIONS_PBKDF2) {
+  const m = await meta();
+  const brute = await bruteParCode(ancien);
+  if (!m || !brute) return false;
+  const sel = C.aleatoire(16);
+  m.enveloppes.code = { sel, iterations, ...(await C.chiffrerOctets(await C.cleDepuisCode(nouveau, sel, iterations), brute)) };
+  brute.fill(0);
+  await B.ecrireMeta('coffre', m);
+  return true;
+}
+
+/**
+ * Ajoute Face ID à un coffre ouvert par code (R18). Renvoie false si le code est faux.
+ * @param {string} code
+ * @param {{credId: Uint8Array<ArrayBuffer>, selPrf: Uint8Array<ArrayBuffer>, sortie: ArrayBuffer}} prf
+ */
+export async function ajouterFaceId(code, prf) {
+  const m = await meta();
+  const brute = await bruteParCode(code);
+  if (!m || !brute) return false;
+  const sel = C.aleatoire(16);
+  m.enveloppes.prf = { credId: prf.credId, selPrf: prf.selPrf, sel, ...(await C.chiffrerOctets(await C.cleDepuisPrf(prf.sortie, sel), brute)) };
+  m.mode = 'faceid';
+  brute.fill(0);
+  await B.ecrireMeta('coffre', m);
+  return true;
+}
+
+/** Retire Face ID : on n'ouvre plus qu'avec le code. */
+export async function retirerFaceId() {
+  const m = await meta();
+  if (!m) return;
+  delete m.enveloppes.prf;
+  if (m.mode === 'faceid') m.mode = 'code';
+  await B.ecrireMeta('coffre', m);
+}
+
 /** Ferme : oublie la clé et les données déchiffrées. */
 export function fermer() {
   cle = null;

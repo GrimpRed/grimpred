@@ -1,7 +1,7 @@
 // Premier lancement (D2) : bienvenue → comment ouvrir → code (ou avertissement
 // si sans code) → création du coffre. Rien n'est obligatoire sauf le choix d'ouverture.
 
-import { h, afficher, picto, PICTOS } from './dom.js';
+import { h, afficher, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as passkey from '../adaptateurs/passkey.js';
@@ -107,6 +107,7 @@ export async function demarrer(racine, fini) {
     }
     await coffre.creer({ mode, code, prf: prf ?? undefined });
     await fini(choix.prenom, restaure);
+    if (choix.mode === 'faceid' && !prf) message(T.choix.faceidRate);
   };
 
   bienvenue();

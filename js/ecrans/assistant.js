@@ -3,7 +3,7 @@
 // par semaine, puis « Créer le bloc » : un élément « cycle » et ses séances
 // prévues dans le programme suivi. Carte du bloc en cours pour Mon programme.
 
-import { h, afficher, panneau, message } from './dom.js';
+import { h, afficher, panneau, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
@@ -145,7 +145,7 @@ function proposition(racine, plan, retour, fini) {
         h('span.titre', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px' }, `${C.semaineN(w + 1)} · ${date(plan.debut + w * 7 * JOUR + JOUR, { day: 'numeric', month: 'short' })}`, h('span.phase', { class: plan.phases[w] }, C.phasesNoms[plan.phases[w]])),
         h('div.lignes', ...ss.map(s => h('button.ligne', { on: { click: () => panneau(s.titre, () => [h('ol', { style: 'margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4' }, ...s.etapes.map(e => h('li', e)))]) } },
           h('span', { style: 'width:62px;font-size:13px;color:var(--gris);font-weight:600' }, date(s.jour, { weekday: 'short', day: 'numeric' })),
-          h('span.pilule', { class: s.activite, style: 'flex:none' }, T.seance.activites[s.activite]),
+          h('span.pilule', { class: s.activite, style: 'flex:none' }, picto(PICTOS[s.activite], { taille: 13, trait: 2.2 }), T.seance.activites[s.activite]),
           h('span', { style: 'flex:1;font-weight:600' }, s.titre),
           h('span.petit', T.plan.nEtapes(s.etapes.length)))))))),
     h('div.bas', h('button.btn.principal', { on: { click: creer } }, C.creer))));

@@ -15,7 +15,7 @@ import { carteObjectif } from './objectif.js';
 
 /** @typedef {import('../noyau/echelles.js').Discipline} Discipline */
 /** @typedef {import('../noyau/modele.js').Element} Element */
-/** @typedef {{retour: () => void, journal: (lundi: number) => void}} Nav */
+/** @typedef {{retour: () => void, journal: (lundi: number) => void, reglages?: () => void}} Nav */
 
 const G = T.progres;
 /** @type {{disc: Discipline, vue: 'mois'|'annee', mois: number, annee: number}} */
@@ -41,7 +41,7 @@ const lib = (/** @type {Record<string, string>} */ d, /** @type {string} */ k) =
 function barresSemaines(ss, hauteur, toucher) {
   const max = Math.max(1, ...ss.map(s => s.total));
   const cols = ss.map((s, i) => {
-    const pile = h('span.pile', { style: `height:${hauteur}px` }, ...ACTIVITES.filter(a => s.par[a] > 0).map(a => h('span', { class: a, style: `height:${Math.max(3, s.par[a] / max * (hauteur - 4))}px` })));
+    const pile = h('span.pile', { style: `height:${hauteur}px` }, ...ACTIVITES.filter(a => s.par[a] > 0).map(a => h('span', { class: a, style: `height:${Math.max(6, s.par[a] / max * (hauteur - 4))}px` })));
     const etiquette = i === ss.length - 1 ? 'cette' : date(s.lundi, { day: 'numeric', month: 'numeric' });
     const contenu = [pile, h('span.etiquette-sem', { class: i === ss.length - 1 ? 'en-cours' : '' }, etiquette)];
     return toucher ? h('button.col-sem', { 'aria-label': `${G.semaineDu(date(s.lundi, { day: 'numeric', month: 'long' }))} : ${s.nb} · ${hm(s.total)}`, on: { click: () => toucher(s.lundi) } }, ...contenu)
@@ -73,7 +73,7 @@ export function ongletProgres(racine, nav) {
     const chiffre = v.niveau ?? depart[d] ?? '';
     const texte = v.niveau ? (v.suivant ? G.vers(v.suivant, v.blocs, v.requis, d) : G.sommet) : G.pourUnNiveau(v.blocs, v.requis, d);
     return h('div',
-      h('span.pilule', { class: d, style: 'align-self:flex-start' }, T.seance.activites[d]),
+      h('span.pilule', { class: d, style: 'align-self:flex-start' }, picto(PICTOS[d], { taille: 13, trait: 2.2 }), T.seance.activites[d]),
       chiffre ? h('span', { style: 'display:flex;align-items:baseline;gap:8px' }, h('b.grand-chiffre', chiffre), h('span.petit', v.niveau && v.depuis ? G.depuis(date(v.depuis, { day: 'numeric', month: 'short' })) : (chiffre ? G.depart : ''))) : h('span.petit', G.aucun),
       h('span', { style: 'font-size:13px' }, texte),
       h('span.jauge', h('span', { class: d, style: `width:${Math.round(v.blocs / v.requis * 100)}%` })));
@@ -96,7 +96,7 @@ export function ongletProgres(racine, nav) {
   const chiffre = (/** @type {string} */ v, /** @type {string} */ l) => h('span', { style: 'display:flex;flex-direction:column;align-items:center;text-align:center' }, h('b', { style: 'font-size:22px' }, v), h('span.petit', l));
 
   return [
-    h('header.entete', h('h1.grand', G.titre)),
+    h('header.entete', h('h1.grand', G.titre), nav.reglages && h('button.icone', { 'aria-label': T.reglages.titre, on: { click: nav.reglages } }, '⋯')),
     h('div.contenu',
       carteObjectif(racine, ici),
       carte(G.niveau, G.niveauDroite, [h('div.niveaux', ...niveaux)], () => detailNiveau(racine, ici)),
@@ -185,7 +185,7 @@ export function detailSemaines(racine, nav) {
   afficher(racine, ecran(G.semaines, nav.retour,
     h('section.carte', h('h2', G.huit, h('span.petit', G.tempsActivite)), barresSemaines(ss, 130, nav.journal), legende()),
     h('div.lignes',
-      ligne(G.moyenne, nbTemps(st.moyenneNb, st.moyenneTemps), G.moyenneAide),
+      ligne(G.moyenne, st.moyenneNb === null || st.moyenneTemps === null ? '—' : nbTemps(st.moyenneNb, st.moyenneTemps), st.moyenneNb === null ? G.moyennePasEncore : G.moyenneAide),
       ligne(G.cette, nbTemps(st.cette.nb, st.cette.total), `${date(st.cette.lundi, { day: 'numeric', month: 'short' })} → ${date(st.cette.lundi + 6 * JOUR, { day: 'numeric', month: 'short' })}`),
       st.plusChargee && ligne(G.plusChargee, nbTemps(st.plusChargee.nb, st.plusChargee.total), G.semaineDu(date(st.plusChargee.lundi, { day: 'numeric', month: 'short' }))),
       ligne(G.effortMoyen, st.effortMoyen === null ? '—' : String(Math.round(st.effortMoyen * 10) / 10).replace('.', ','), G.effortAide)),

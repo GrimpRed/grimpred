@@ -99,7 +99,7 @@ export function ecranFiche(racine, nom, retour) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', f.nom)),
     h('div.contenu',
       h('section.carte', { style: 'gap:10px' }, h('h2', B.monEtat, h('span.petit', faits.length ? B.faitFois(faits.length, new Date(Math.max(...faits)).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' })) : B.jamaisFait)),
-        h('div.segments', { role: 'group', 'aria-label': B.monEtat }, ...Object.entries(B.etats).map(([k, l]) => h('button', { 'aria-pressed': String(etatActuel === k), on: { click: () => choisir(k) } }, l))),
+        h('div.segments.quatre', { role: 'group', 'aria-label': B.monEtat }, ...Object.entries(B.etats).map(([k, l]) => h('button', { 'aria-pressed': String(etatActuel === k), on: { click: () => choisir(k) } }, l))),
         h('span.petit', B.etatAide),
         h('button.btn.moyen', { on: { click: async () => { await noterFait(nom); message(B.note); ici(); } } }, B.faitAujourdhui)),
       ...contenuFiche(f, { complet: true, ouvrir: (n) => ecranFiche(racine, n, ici) }))));

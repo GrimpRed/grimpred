@@ -13,7 +13,7 @@ import { duree, chrono } from '../noyau/calculs.js';
 import { duJour, seanceDe, etapesDe } from '../noyau/plan.js';
 import { prevues, ligneAFaire, prevueDe } from './programme.js';
 import { COULEURS } from '../noyau/echelles.js';
-import { tuile, nomDuBloc } from './tuile.js';
+import { tuile, nomDuBloc, court } from './tuile.js';
 import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc } from './salles.js';
 import { vibrer } from '../adaptateurs/vibrer.js';
 
@@ -40,10 +40,19 @@ export function demarrerSeance(fini, prevueChoisie) {
   /** @type {{activite: Activite, salle: string, assurage: string, prevue: Element|undefined}} */
   const etat = {
     activite: /** @type {Activite} */ (profil ? lire(profil, 'discipline', 'bloc') : 'bloc'),
-    salle: String(profil ? lire(profil, 'salle', '') : '') || salles[0]?.id || '',
+    salle: '',
     assurage: 'moulinette',
     prevue: prevueChoisie ?? duJourListe[0]
   };
+  // R20 : la salle proposée est la dernière utilisée pour cette activité ;
+  // le profil ne sert que tant qu'aucune séance n'a été faite.
+  const salleDe = (/** @type {Activite} */ a) => {
+    const derniere = coffre.liste('seance').filter(s => s.carnet === monCarnet() && String(lire(s, 'activite', '')) === a && lire(s, 'salle', ''))
+      .sort((x, y) => Number(lire(y, 'debut', 0)) - Number(lire(x, 'debut', 0)))[0];
+    const id = derniere ? String(lire(derniere, 'salle', '')) : String(profil ? lire(profil, 'salle', '') : '');
+    return salles.some(s => s.id === id) ? id : '';
+  };
+  etat.salle = salleDe(etat.activite);
   const suivrePlan = (/** @type {Element|undefined} */ p) => {
     etat.prevue = p;
     if (p) { etat.activite = /** @type {Activite} */ (lire(p, 'activite', etat.activite)); if (lire(p, 'salle', '')) etat.salle = String(lire(p, 'salle', '')); }
@@ -63,7 +72,7 @@ export function demarrerSeance(fini, prevueChoisie) {
         h('button', { 'aria-pressed': String(!etat.prevue), on: { click: () => { etat.prevue = undefined; dessiner(); } } }, T.plan.libre)),
       etat.prevue && h('span.petit', [T.plan.nEtapes(etapesDe(etat.prevue).length), String(lire(etat.prevue, 'consigne', ''))].filter(Boolean).join(' · ')),
       h('div.boites', { role: 'group', 'aria-label': X.activite, style: 'grid-template-columns:repeat(4,1fr)' },
-        ...ACTIVITES.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat.activite === a), style: 'min-height:64px;flex-direction:column', on: { click: () => { etat.activite = a; dessiner(); } } },
+        ...ACTIVITES.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat.activite === a), style: 'min-height:64px;flex-direction:column', on: { click: () => { etat.activite = a; etat.salle = salleDe(a); dessiner(); } } },
           picto(PICTOS[a], { taille: 22 }), X.activites[a]))),
       avecSalle && (sallesOk.length
         ? h('label.champ', X.salle, h('select.choix-liste', { on: { change: (/** @type {Event} */ e) => { etat.salle = /** @type {HTMLSelectElement} */ (e.target).value; } } },
@@ -200,7 +209,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       const c = COULEURS[/** @type {keyof typeof COULEURS} */ (b ? lire(b, 'couleur', 'blanc') : 'blanc')] ?? COULEURS.blanc;
       const r = String(lire(p, 'resultat', ''));
       return h('span.mini', { style: `background:${c.fond};color:${c.encre}`, title: b ? nomDuBloc(b) : String(lire(p, 'cote', '')) },
-        String(b ? lire(b, 'niveau', '') : lire(p, 'cote', '')), h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
+        court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))), h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
     }),
     h('span', { style: 'flex:1' }),
     ps.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, style: 'border-width:1px;border-color:var(--trait)', on: { click: annulerDernier } }, '↶'));
@@ -215,7 +224,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     const c = COULEURS[/** @type {keyof typeof COULEURS} */ (choisi ? lire(choisi, 'couleur', 'blanc') : 'blanc')] ?? COULEURS.blanc;
     bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.noter },
       h('div.tete-panneau',
-        h('span.mini.grand', { style: `background:${c.fond};color:${c.encre}` }, choisi ? String(lire(choisi, 'niveau', '')) : String(vue.cote)),
+        h('span.mini.grand', { style: `background:${c.fond};color:${c.encre}` }, court(choisi ? String(lire(choisi, 'niveau', '')) : String(vue.cote))),
         h('span', { style: 'flex:1;display:flex;flex-direction:column;line-height:1.2' }, h('b', choisi ? nomDuBloc(choisi) : X.sansBloc(String(vue.cote))), h('span.petit', choisi ? (ech ? X.dejaEchecs(ech) : X.jamaisTente(act)) : X.coteSeule)),
         h('button.btn.petit-btn', { style: 'border-width:1px;border-color:var(--trait)', on: { click: () => ici({}) } }, T.fermer)),
       h('div.rangee', { style: 'flex-wrap:nowrap' },
@@ -269,8 +278,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
  * Panneau « Douleur » (décision du 8/12/2026) : zone, côté, intensité 0 à 10 ; conseil à 7 ou plus.
  * @param {string} idSeance
  * @param {() => void} [apres]
+ * @param {number} [heure] heure de la douleur (séance passée : celle de la séance, R19)
  */
-export function panneauDouleur(idSeance, apres) {
+export function panneauDouleur(idSeance, apres, heure) {
   const etat = { zone: '', cote: 'gauche', intensite: -1 };
   const conseil = h('div');
   const err = h('p.erreur', { role: 'alert' });
@@ -293,7 +303,7 @@ export function panneauDouleur(idSeance, apres) {
     conseil, err,
     h('button.btn.principal', { on: { click: async () => {
       if (!etat.zone || etat.intensite < 0) { err.textContent = X.douleurManque; return; }
-      await ajouter('douleur', { seance: idSeance, zone: etat.zone, cote: etat.cote, intensite: etat.intensite, heure: Date.now() });
+      await ajouter('douleur', { seance: idSeance, zone: etat.zone, cote: etat.cote, intensite: etat.intensite, heure: heure ?? Date.now() });
       fermer(); apres?.();
     } } }, X.noterDouleur),
     h('span.petit', { style: 'text-align:center;display:flex;align-items:center;justify-content:center;gap:4px' }, picto(PICTOS.cadenas, { taille: 12 }), X.douleurPrive)

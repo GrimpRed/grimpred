@@ -56,7 +56,7 @@ export function picto(chemin, o = {}) {
   const s = document.createElementNS(SVG, 'svg');
   s.setAttribute('width', String(t)); s.setAttribute('height', String(t));
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
-  s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('fill', o.plein ? 'currentColor' : 'none'); s.setAttribute('stroke', 'currentColor');
   s.setAttribute('stroke-width', String(o.trait ?? 2));
   s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
   if (o.classe) s.setAttribute('class', o.classe);
@@ -79,7 +79,10 @@ export const PICTOS = {
   faceid: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9v1.5M15 9v1.5M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0',
   douleur: 'M13 2L5 14h6l-1 8 8-12h-6z',
   sauvegarde: 'M12 3v12M7 10l5 5 5-5M4 19h16',
-  progres: 'M4 20V10M10 20V4M16 20v-7M22 20H2'
+  progres: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  seances: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4',
+  exercices: 'M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z',
+  lancer: 'M8 5l11 7-11 7z'
 };
 
 /**
@@ -90,6 +93,7 @@ export const PICTOS = {
 export function afficher(racine, ...contenu) {
   racine.replaceChildren();
   ajouter(racine, contenu);
+  window.scrollTo(0, 0);   // R5 : un écran neuf s'ouvre en haut
   const titre = racine.querySelector('h1, [data-titre]');
   if (titre instanceof HTMLElement) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); }
 }
@@ -101,6 +105,10 @@ export function afficher(racine, ...contenu) {
 export function message(texte) {
   document.querySelector('.message')?.remove();
   const m = h('div.message', { role: 'status' }, texte);
+  // B13 : au-dessus de la barre du bas (boutons fixés ou onglets), jamais dessus.
+  const bas = [...document.querySelectorAll('.bas, .onglets, .panneau')].filter(e => e instanceof HTMLElement && e.offsetParent !== null);
+  const haut = Math.min(window.innerHeight, ...bas.map(e => e.getBoundingClientRect().top));
+  m.style.bottom = `${Math.max(16, window.innerHeight - haut + 10)}px`;
   document.body.appendChild(m);
   setTimeout(() => m.remove(), 3000);
 }

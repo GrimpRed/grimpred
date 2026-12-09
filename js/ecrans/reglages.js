@@ -10,6 +10,9 @@ import { changer } from '../session.js';
 import { COMMUNE } from '../noyau/echelles.js';
 import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, ouvrirSauvegarde, ecranResume, integrer, chargerEtat } from './sauvegarde.js';
 import { revoirCle, creerCle } from './secours.js';
+import { changerCode, activerFaceId } from './code.js';
+import { ecranSalles, ficheSalle, disciplinesDe } from './salles.js';
+import { message } from './dom.js';
 
 /**
  * @param {HTMLElement} racine
@@ -77,17 +80,25 @@ export async function afficherReglages(racine, o) {
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: o.retour } }, '‹'), h('h1', T.reglages.titre)),
     h('div.contenu',
+      h('div.groupe', h('span.titre', R.mesSalles),
+        h('div.lignes',
+          ...salles.sort((a, b) => String(lire(a, 'nom', '')).localeCompare(String(lire(b, 'nom', '')), 'fr')).map(x =>
+            ligne(String(lire(x, 'nom', '')), '', () => ficheSalle(racine, x.id, ici), disciplinesDe(x).map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · '))),
+          ligne(salles.length ? R.gererSalles : R.ajouterSalle, '', () => ecranSalles(racine, ici), R.gererSallesAide))),
       h('div.groupe', h('span.titre', T.reglages.profil),
         h('div.lignes',
           ligne(T.reglages.prenom, prenom || '—', () => texte(T.reglages.prenom, prenom, v => ({ prenom: v }))),
           ligne(T.reglages.discipline, disc === 'voie' ? 'Voie' : 'Bloc', () => choix(T.reglages.discipline, [['bloc', 'Bloc'], ['voie', 'Voie']], disc, v => ({ discipline: v }))),
-          ligne(T.reglages.salleDefaut, nomSalle || '—', () => choix(T.reglages.salleDefaut, [['', '—'], ...salles.map(x => /** @type {[string, string]} */ ([x.id, String(lire(x, 'nom', ''))]))], salleDefaut, v => ({ salle: v }))),
+          ligne(T.reglages.salleDefaut, nomSalle || '—', () => choix(T.reglages.salleDefaut, [['', '—'], ...salles.map(x => /** @type {[string, string]} */ ([x.id, String(lire(x, 'nom', ''))]))], salleDefaut, v => ({ salle: v })), R.salleDefautAide),
           ligne(T.reglages.niveauDepart, niveaux || '—', () => niveauDepart(), T.reglages.niveauDepartAide))),
       h('div.groupe', h('span.titre', `${T.reglages.apparence} · ${T.reglages.autoAide}`),
         h('div.segments', { role: 'group', 'aria-label': T.reglages.apparence }, seg('auto', T.reglages.auto), seg('clair', T.reglages.clair), seg('sombre', T.reglages.sombre))),
       h('div.groupe', h('span.titre', T.reglages.securite),
         h('div.lignes',
           h('div.ligne', h('span.lib', T.reglages.ouvrirAvec), h('span.val', m ? T.reglages.modes[m.mode] : '—')),
+          m?.mode !== 'sans' && ligne(R.changerCode, '', () => changerCode(racine, ici)),
+          m?.mode === 'code' && ligne(R.activerFaceId, '', () => activerFaceId(racine, ici), R.activerFaceIdAide),
+          m?.mode === 'faceid' && ligne(R.retirerFaceId, '', async () => { await coffre.retirerFaceId(); message(T.code.faceIdRetire); ici(); }),
           m?.mode !== 'sans' && h('div.ligne', h('span.lib', T.reglages.reverrouiller, h('span.petit', T.reglages.reverrouillerAide)), h('span.val', T.reglages.minutes(5))))),
       h('div.groupe', h('span.titre', R.sauvegarde),
         h('div.lignes',

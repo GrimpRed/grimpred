@@ -10,19 +10,17 @@ import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { duree, hm, lundi, resume, JOUR } from '../noyau/calculs.js';
 import { COULEURS } from '../noyau/echelles.js';
-import { passagesDe } from './seance.js';
+import { passagesDe, panneauDouleur } from './seance.js';
 import { ecranBilan, EFFORT } from './bilan.js';
-import { nomDuBloc, tuile } from './tuile.js';
+import { nomDuBloc, tuile, court } from './tuile.js';
 import { disciplinesDe, echelleDe, blocsDe } from './salles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 
 const J = T.journal;
-/** @type {{vue: 'semaines'|'mois', ouvertes: Set<number>, mois: number}} */
-const etat = { vue: 'semaines', ouvertes: new Set(), mois: 0 };
+/** @type {{mois: number}} */
+const etat = { mois: 0 };
 
-/** Ouvre le Journal sur une semaine (depuis Progrès). @param {number} l lundi de la semaine */
-export function montrerSemaine(l) { etat.vue = 'semaines'; etat.ouvertes.add(l); }
 
 const mesSeances = () => coffre.liste('seance').filter(s => s.carnet === monCarnet() && lire(s, 'fin', 0))
   .sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
@@ -35,7 +33,7 @@ const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
  * @param {Element} s
  * @param {() => void} ouvrir
  */
-function carteSeance(s, ouvrir) {
+export function carteSeance(s, ouvrir) {
   const act = String(lire(s, 'activite', 'bloc'));
   const salle = coffre.trouver(String(lire(s, 'salle', '')));
   const r = resume(s, passagesDe(s.id), coffre.trouver);
@@ -52,70 +50,39 @@ function carteSeance(s, ouvrir) {
 }
 
 /**
- * Contenu de l'onglet Journal.
+ * Vue du mois (calendrier), ouverte depuis Séances.
  * @param {HTMLElement} racine
- * @param {() => void} revenir
- * @returns {HTMLElement[]}
+ * @param {() => void} retour
  */
-export function ongletJournal(racine, revenir) {
+export function vueMois(racine, retour) {
+  const ici = () => vueMois(racine, retour);
   const seances = mesSeances();
-  const ouvrir = (/** @type {Element} */ s) => () => seancePassee(racine, s.id, revenir);
-  /** @type {HTMLElement[]} */
-  let corps;
-  if (etat.vue === 'semaines') {
-    /** @type {Map<number, Element[]>} */
-    const parSemaine = new Map();
-    for (const s of seances) {
-      const l = lundi(Number(lire(s, 'debut', 0)));
-      parSemaine.set(l, [...(parSemaine.get(l) ?? []), s]);
-    }
-    const actuelle = lundi(Date.now());
-    corps = [...parSemaine.entries()].map(([l, ss]) => {
-      const ouverte = l === actuelle || etat.ouvertes.has(l);
-      const tot = ss.reduce((t, s) => t + duree(s), 0);
-      const titre = l === actuelle ? J.cetteSemaine : J.semaineDu(date(l, { day: 'numeric', month: 'short' }));
-      if (ouverte) return h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
-        h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;padding:4px 2px 0' },
-          l === actuelle ? h('b', titre) : h('button.btn.petit-btn', { 'aria-expanded': 'true', on: { click: () => { etat.ouvertes.delete(l); revenir(); } } }, '▾ ' + titre),
-          h('span.petit', J.resumeSemaine(ss.length, hm(tot)))),
-        ...ss.map(s => carteSeance(s, ouvrir(s))));
-      return h('div.repli', h('button.tete', { 'aria-expanded': 'false', on: { click: () => { etat.ouvertes.add(l); revenir(); } } },
-        h('span', { style: 'color:var(--gris)' }, '▸'), h('span', { style: 'flex:1' }, titre), h('span.resume', J.resumeSemaine(ss.length, hm(tot)))));
-    });
-  } else {
-    const base = new Date(); base.setDate(1); base.setHours(0, 0, 0, 0); base.setMonth(base.getMonth() + etat.mois);
-    const debut = base.getTime();
-    const fin = new Date(base.getFullYear(), base.getMonth() + 1, 1).getTime();
-    const decalage = (base.getDay() + 6) % 7;
-    const nbJours = Math.round((fin - debut) / JOUR);
-    const duMois = seances.filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= debut && t < fin; });
-    const cases = Array.from({ length: Math.ceil((decalage + nbJours) / 7) * 7 }, (_, i) => {
-      const j = i - decalage + 1;
-      if (j < 1 || j > nbJours) return h('span');
-      const ss = duMois.filter(s => new Date(Number(lire(s, 'debut', 0))).getDate() === j);
-      const contenu = [String(j), h('span.points-jour', ...ss.map(s => h('span', { class: String(lire(s, 'activite', '')) })))];
-      return ss.length
-        ? h('button.jour-cal', { 'aria-label': J.jourAvec(j, ss.length), on: { click: ouvrir(ss[0]) } }, ...contenu)
-        : h('span.jour-cal', ...contenu);
-    });
-    corps = [h('section.carte',
-      h('div', { style: 'display:flex;align-items:center;justify-content:space-between' },
-        h('button.btn.petit-btn', { 'aria-label': J.moisPrecedent, on: { click: () => { etat.mois--; revenir(); } } }, '‹'),
-        h('b', date(debut, { month: 'long', year: 'numeric' })),
-        h('button.btn.petit-btn', { 'aria-label': J.moisSuivant, on: { click: () => { etat.mois++; revenir(); } } }, '›')),
-      h('div.cal', ...T.aujourdhui.jours.map(x => h('span.entete-cal', x)), ...cases)),
-    ...duMois.map(s => carteSeance(s, ouvrir(s)))];
-  }
-  return [
-    h('header.entete', h('h1.grand', J.titre)),
+  const ouvrir = (/** @type {Element} */ s) => () => seancePassee(racine, s.id, ici);
+  const base = new Date(); base.setDate(1); base.setHours(0, 0, 0, 0); base.setMonth(base.getMonth() + etat.mois);
+  const debut = base.getTime();
+  const fin = new Date(base.getFullYear(), base.getMonth() + 1, 1).getTime();
+  const decalage = (base.getDay() + 6) % 7;
+  const nbJours = Math.round((fin - debut) / JOUR);
+  const duMois = seances.filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= debut && t < fin; });
+  const cases = Array.from({ length: Math.ceil((decalage + nbJours) / 7) * 7 }, (_, i) => {
+    const j = i - decalage + 1;
+    if (j < 1 || j > nbJours) return h('span');
+    const ss = duMois.filter(s => new Date(Number(lire(s, 'debut', 0))).getDate() === j);
+    const contenu = [String(j), h('span.points-jour', ...ss.map(s => h('span', { class: String(lire(s, 'activite', '')) })))];
+    return ss.length
+      ? h('button.jour-cal', { 'aria-label': J.jourAvec(j, ss.length), on: { click: ouvrir(ss[0]) } }, ...contenu)
+      : h('span.jour-cal', ...contenu);
+  });
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: () => { etat.mois = 0; retour(); } } }, '‹'), h('h1', J.mois)),
     h('div.contenu',
-      h('div.segments', { role: 'group', 'aria-label': J.vue },
-        h('button', { 'aria-pressed': String(etat.vue === 'semaines'), on: { click: () => { etat.vue = 'semaines'; revenir(); } } }, J.semaines),
-        h('button', { 'aria-pressed': String(etat.vue === 'mois'), on: { click: () => { etat.vue = 'mois'; revenir(); } } }, J.mois)),
-      h('button.btn.ajout.moyen', { on: { click: () => nouvelleSeancePassee(racine, revenir) } }, J.plusSeancePassee),
-      seances.length === 0 && h('div.vide', picto(PICTOS.journal, { taille: 28 }), h('strong', J.vide), h('span', J.aide)),
-      ...corps)
-  ];
+      h('section.carte',
+        h('div', { style: 'display:flex;align-items:center;justify-content:space-between' },
+          h('button.btn.petit-btn', { 'aria-label': J.moisPrecedent, on: { click: () => { etat.mois--; ici(); } } }, '‹'),
+          h('b', date(debut, { month: 'long', year: 'numeric' })),
+          h('button.btn.petit-btn', { 'aria-label': J.moisSuivant, on: { click: () => { etat.mois++; ici(); } } }, '›')),
+        h('div.cal', ...T.aujourdhui.jours.map(x => h('span.entete-cal', x)), ...cases)),
+      ...duMois.map(s => carteSeance(s, ouvrir(s))))));
 }
 
 /**
@@ -171,7 +138,7 @@ export function seancePassee(racine, id, retour, o = {}) {
     h('div.contenu',
       h('section.carte',
         h('div', { style: 'display:flex;justify-content:space-between;align-items:center' },
-          h('span.pilule', { class: act }, T.seance.activites[/** @type {keyof typeof T.seance.activites} */ (act)]),
+          h('span.pilule', { class: act }, picto(PICTOS[/** @type {keyof typeof PICTOS} */ (act)], { taille: 13, trait: 2.2 }), T.seance.activites[/** @type {keyof typeof T.seance.activites} */ (act)]),
           h('span.petit', { style: 'font-weight:600' }, `${heure(Number(lire(s, 'debut', 0)))} – ${heure(Number(lire(s, 'fin', 0)))}`)),
         h('span', { style: 'font-size:14px' }, h('b', salle ? String(lire(salle, 'nom', '')) : ''), ` ${hm(r.duree)}`, (act === 'bloc' || act === 'voie') ? ` · ${J.nbPassages(r.passages, r.ok)}` : '')),
       h('button.carte-lien', { on: { click: () => ecranBilan(racine, id, ici) } },
@@ -190,11 +157,13 @@ export function seancePassee(racine, id, retour, o = {}) {
           const res = String(lire(p, 'resultat', ''));
           return h('button.ligne', { on: { click: () => modifierPassage(p) } },
             h('span.petit', { style: 'width:40px' }, heure(Number(lire(p, 'heure', 0)))),
-            h('span.mini', { style: `background:${c.fond};color:${c.encre}` }, String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))),
+            h('span.mini', { style: `background:${c.fond};color:${c.encre}` }, court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', '')))),
             h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', '')))),
             h('span.marque-ligne', { class: res === 'ok' ? 'ok' : res === 'echec' ? 'echec' : 'sec' }, res === 'ok' ? '✓' : res === 'sec' ? 's' : '✗'));
         })),
-      (act === 'bloc' || act === 'voie') && salle && h('button.btn.ajout.moyen', { on: { click: passageOublie } }, J.plusPassage))));
+      h('div.rangee',
+        (act === 'bloc' || act === 'voie') && salle && h('button.btn.tonal', { on: { click: passageOublie } }, J.plusPassage),
+        h('button.btn.tonal', { on: { click: () => panneauDouleur(id, ici, Number(lire(s, 'fin', 0)) || Number(lire(s, 'debut', 0))) } }, J.plusDouleur)))));
   if (o.ajout) passageOublie();
 }
 
@@ -203,7 +172,7 @@ export function seancePassee(racine, id, retour, o = {}) {
  * @param {HTMLElement} racine
  * @param {() => void} retour
  */
-function nouvelleSeancePassee(racine, retour) {
+export function nouvelleSeancePassee(racine, retour) {
   const hier = new Date(Date.now() - JOUR);
   const iso = (/** @type {Date} */ d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const etat2 = { activite: 'bloc', salle: coffre.liste('salle')[0]?.id ?? '' };

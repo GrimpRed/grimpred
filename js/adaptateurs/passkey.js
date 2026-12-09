@@ -5,17 +5,14 @@
 
 import { aleatoire } from '../stockage/crypto.js';
 
-/** Le téléphone a-t-il Face ID / Touch ID utilisable par le navigateur ? */
+/**
+ * Face ID peut-il être proposé ? On ne se fie plus à ce que le navigateur
+ * annonce (R18 : l'app installée sur l'iPhone disait « non » à tort) : on le
+ * propose dès que WebAuthn existe, et on essaie vraiment ; si la passkey ou PRF
+ * échoue, on garde le code seul et on le dit.
+ */
 export async function disponible() {
-  try {
-    if (!window.PublicKeyCredential || !window.isSecureContext) return false;
-    const pkc = /** @type {any} */ (window.PublicKeyCredential);
-    if (pkc.getClientCapabilities) {
-      const caps = await pkc.getClientCapabilities();
-      if (caps && caps['extension:prf'] === false) return false;
-    }
-    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  } catch { return false; }
+  try { return Boolean(window.PublicKeyCredential) && window.isSecureContext; } catch { return false; }
 }
 
 /**

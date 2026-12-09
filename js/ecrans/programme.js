@@ -78,25 +78,10 @@ export function ecranProgramme(racine, retour, ouvrirSeance) {
     afficher(racine, h('section.ecran',
       h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', P.titre)),
       h('div.contenu', h('div.vide', picto(PICTOS.journal, { taille: 28 }), h('strong', P.aucun), h('span', P.aucunAide)),
-        h('button.btn.moyen', { on: { click: () => assistant(racine, ici, ici) } }, T.cycle.construire),
-        h('button.carte-lien', { on: { click: () => ecranBibliotheque(racine, ici) } }, h('span.corps', h('b', T.biblio.titre)), h('span.fleche', '›'))),
+        h('button.btn.tonal', { on: { click: () => assistant(racine, ici, ici) } }, T.cycle.construire)),
       h('div.bas', h('button.btn.principal', { on: { click: () => creerProgramme(racine, ici, ici) } }, P.creer))));
     return;
   }
-  const seances = mesSeances();
-  const semaines = parSemaine(prevues(), seances);
-  const actuelle = lundi(Date.now());
-  /** @param {Element} p */
-  const ligne = (p) => {
-    const st = statut(p, seances);
-    const act = /** @type {typeof ACTIVITES[number]} */ (lire(p, 'activite', 'bloc'));
-    return h('button.ligne', { on: { click: () => editeurPrevue(racine, ici, p, ouvrirSeance) } },
-      pastille(st),
-      h('span', { style: 'width:62px;font-size:13px;color:var(--gris);font-weight:600' }, date(Number(lire(p, 'jour', 0)), { weekday: 'short', day: 'numeric' })),
-      h('span.pilule', { class: act, style: 'flex:none' }, T.seance.activites[act]),
-      h('span', { style: 'flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, String(lire(p, 'titre', ''))),
-      h('span.petit', P.statuts[st]));
-  };
   const options = () => panneau(P.options, fermer => [
     h('button.btn.moyen', { on: { click: () => { fermer(); creerProgramme(racine, ici, ici, prog); } } }, P.renommer),
     h('button.btn.moyen', { on: { click: () => { fermer(); creerProgramme(racine, ici, ici); } } }, P.nouveau),
@@ -106,23 +91,8 @@ export function ecranProgramme(racine, retour, ouvrirSeance) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', String(lire(prog, 'nom', P.titre))), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
       (() => { const c = cycleEnCours(); return c ? carteCycle(racine, c, ici) : null; })(),
-      h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px' },
-        h('button.btn.moyen', { on: { click: () => assistant(racine, ici, ici) } }, T.cycle.construire),
-        h('button.btn.moyen', { on: { click: () => ecranBibliotheque(racine, ici) } }, T.biblio.court)),
-      semaines.length === 0 && h('div.vide', h('strong', P.aucunAide)),
-      ...semaines.map(w => {
-        const passee = w.lundi < actuelle;
-        const titre = w.lundi === actuelle ? P.cetteSemaine : P.semaineDu(date(w.lundi, { day: 'numeric', month: 'short' }));
-        const resume = [P.faites(w.faites, w.prevues.length), w.sautees ? P.sautees(w.sautees) : ''].filter(Boolean).join(' · ');
-        const ouverte = !passee || etat.ouvertes.has(w.lundi);
-        const phase = String(w.prevues.map(p => lire(p, 'phase', '')).find(Boolean) ?? '');
-        if (!ouverte) return h('div.repli', h('button.tete', { 'aria-expanded': 'false', on: { click: () => { etat.ouvertes.add(w.lundi); ici(); } } },
-          h('span', { style: 'color:var(--gris)' }, '▸'), h('span', { style: 'flex:1' }, titre), h('span.resume', resume)));
-        return h('div.groupe',
-          h('span.titre', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, passee ? h('button.btn.petit-btn', { 'aria-expanded': 'true', on: { click: () => { etat.ouvertes.delete(w.lundi); ici(); } } }, '▾ ' + titre) : titre,
-            phase && h('span.phase', { class: phase }, T.cycle.phasesNoms[/** @type {keyof typeof T.cycle.phasesNoms} */ (phase)] ?? phase), h('span', { style: 'font-weight:600;margin-left:auto' }, resume)),
-          h('div.lignes', ...w.prevues.map(ligne)));
-      })),
+      h('button.btn.tonal', { on: { click: () => assistant(racine, ici, ici) } }, T.cycle.construire),
+      h('p.aide', P.dansSeances)),
     h('div.bas', h('button.btn.principal', { on: { click: () => editeurPrevue(racine, ici, null, ouvrirSeance) } }, P.plusPrevue))));
 }
 
@@ -130,7 +100,7 @@ export function ecranProgramme(racine, retour, ouvrirSeance) {
  * Créer (ou renommer) un programme.
  * @param {HTMLElement} racine @param {() => void} retour @param {() => void} fini @param {Element} [existant]
  */
-function creerProgramme(racine, retour, fini, existant) {
+export function creerProgramme(racine, retour, fini, existant) {
   const iso = (/** @type {number} */ t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const nom = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', value: existant ? String(lire(existant, 'nom', '')) : '', placeholder: P.nomExemple, maxlength: 60 }));
   const debut = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(existant ? Number(lire(existant, 'debut', Date.now())) : Date.now()) }));
@@ -154,7 +124,7 @@ function creerProgramme(racine, retour, fini, existant) {
  * Éditeur d'une séance prévue (nouvelle si prevue = null).
  * @param {HTMLElement} racine @param {() => void} retour @param {Element|null} prevue @param {(seanceId: string) => void} ouvrirSeance
  */
-function editeurPrevue(racine, retour, prevue, ouvrirSeance) {
+export function editeurPrevue(racine, retour, prevue, ouvrirSeance) {
   const prog = programmeActif();
   if (!prog) { retour(); return; }
   const iso = (/** @type {number} */ t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

@@ -97,13 +97,17 @@ export function semaines(seances, n = SEMAINES_PROGRES, maintenant = Date.now())
  */
 export function statsSemaines(seances, maintenant = Date.now()) {
   const ss = semaines(seances, SEMAINES_PROGRES, maintenant);
-  const passees = ss.slice(0, -1);
+  // B5 : la moyenne ne compte que les semaines passées depuis la première séance ;
+  // sans aucune, elle n'existe pas encore (« — »).
+  const toutesPassees = ss.slice(0, -1);
+  const premiere = toutesPassees.findIndex(s => s.nb > 0);
+  const passees = premiere < 0 ? [] : toutesPassees.slice(premiere);
   const moy = (/** @type {number[]} */ xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
   const plus = [...ss].sort((a, b) => b.total - a.total)[0];
   const depuis = ss[0].lundi;
   const efforts = vivants(seances).filter(s => debut(s) >= depuis && Number(lire(s, 'effort', 0)) > 0).map(s => Number(lire(s, 'effort', 0)));
   return {
-    moyenneNb: moy(passees.map(s => s.nb)), moyenneTemps: moy(passees.map(s => s.total)),
+    moyenneNb: passees.length ? moy(passees.map(s => s.nb)) : null, moyenneTemps: passees.length ? moy(passees.map(s => s.total)) : null,
     cette: ss[ss.length - 1], plusChargee: plus && plus.total > 0 ? plus : null,
     effortMoyen: efforts.length ? moy(efforts) : null
   };

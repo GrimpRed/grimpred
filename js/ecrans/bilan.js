@@ -11,7 +11,7 @@ import { lire } from '../noyau/modele.js';
 import { resume, hm } from '../noyau/calculs.js';
 import { resumePlan } from './programme.js';
 import { passagesDe } from './seance.js';
-import { nomDuBloc } from './tuile.js';
+import { nomDuBloc, court } from './tuile.js';
 import { COULEURS } from '../noyau/echelles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -83,7 +83,7 @@ export function ecranBilan(racine, id, retour) {
       on: { click: (/** @type {Event} */ e) => { cible[p.id] = cible[p.id] === k ? '' : k; groupe.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget && cible[p.id] === k))); } } }, lib)));
     return h('div', { style: 'padding:10px 14px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:8px' },
       h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:14px' },
-        h('span.mini', { style: `background:${c.fond};color:${c.encre}` }, String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))),
+        h('span.mini', { style: `background:${c.fond};color:${c.encre}` }, court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', '')))),
         h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', '')))),
         h('span.marque-ligne', { class: ok ? 'ok' : 'echec' }, ok ? '✓' : '✗')),
       groupe);

@@ -74,6 +74,18 @@ export function ongletSalles(racine, revenir) {
 }
 
 /**
+ * Écran « Mes salles » (ouvert depuis Réglages, D12 : plus d'onglet Salles).
+ * @param {HTMLElement} racine @param {() => void} retour
+ */
+export function ecranSalles(racine, retour) {
+  const ici = () => ecranSalles(racine, retour);
+  const [, contenu] = ongletSalles(racine, ici);
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.titre)),
+    contenu));
+}
+
+/**
  * @param {HTMLElement} racine
  * @param {() => void} retour
  */

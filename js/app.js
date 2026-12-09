@@ -30,7 +30,7 @@ async function principal() {
   const s = seanceEnCours();
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
   if (s && fin !== null) await changer(s, { fin, finAuto: true });
-  afficherPrincipal(racine, 'aujourdhui', actions);
+  afficherPrincipal(racine, 'seances', actions);
 }
 
 async function lancer() {

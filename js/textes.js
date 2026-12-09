@@ -16,6 +16,7 @@ export const T = {
     aide: "Ce qui protège tes données si quelqu'un prend ton téléphone. Modifiable plus tard dans les réglages.",
     faceid: ['Face ID + code (conseillé)', 'Face ID pour ouvrir ; le code si Face ID échoue. Le plus sûr et le plus rapide.'],
     faceidAbsent: "Ce téléphone ou ce navigateur ne permet pas Face ID ici. Choisis le code seul.",
+    faceidRate: "Face ID n'a pas pu être activé : l'app s'ouvre avec le code. Tu pourras réessayer dans Réglages.",
     code: ['Code seul', '6 chiffres, à taper à chaque ouverture.'],
     sans: ['Sans code', 'Le plus simple, le moins protégé. Un avertissement suit.'],
     continuer: 'Continuer'
@@ -25,7 +26,15 @@ export const T = {
     choisir: 'Choisis 6 chiffres',
     aide: "Personne ne peut le retrouver pour toi : retiens-le bien.",
     confirmer: 'Les mêmes, encore une fois',
-    differents: 'Ce ne sont pas les mêmes chiffres. Recommence.'
+    differents: 'Ce ne sont pas les mêmes chiffres. Recommence.',
+    actuel: 'Ton code actuel',
+    nouveau: 'Ton nouveau code',
+    faux: "Ce n'est pas le bon code.",
+    change: 'Code changé.',
+    pourFaceId: "Il sert à relier Face ID à tes données. Face ID te sera demandé ensuite.",
+    faceIdImpossible: "Face ID n'a pas pu être activé sur ce téléphone. Vérifie qu'iOS est à jour (18 ou plus) et que le trousseau iCloud est activé.",
+    faceIdActive: 'Face ID activé.',
+    faceIdRetire: 'Face ID retiré : le code seul ouvre l\'app.'
   },
   sans: {
     titre: 'Sans code',
@@ -47,9 +56,23 @@ export const T = {
     faceidEchec: 'Face ID n\'a pas ouvert l\'app. Utilise ton code.'
   },
   attente: 'Un instant…',
-  onglets: { aujourdhui: "Aujourd'hui", journal: 'Journal', progres: 'Progrès', salles: 'Salles' },
+  onglets: { seances: 'Séances', evolution: 'Évolution', commencer: 'Commencer une séance', reprendre: (/** @type {string} */ d) => `Reprendre la séance en cours (${d})` },
+  seances: {
+    titre: 'Séances', aujourdhuiBouton: "Aujourd'hui", exercices: 'Exercices', vueMois: 'Vue du mois',
+    semaineN: (/** @type {number} */ n) => `Semaine ${n}`, rien: 'rien de noté',
+    prevues: (/** @type {number} */ n) => n ? `${n} prévue${n > 1 ? 's' : ''}` : 'rien de prévu',
+    faitesSur: (/** @type {number} */ f, /** @type {number} */ n) => `${f} sur ${n} faite${f > 1 ? 's' : ''}`,
+    jourFait: (/** @type {number} */ n) => `${n} séance${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''}`, jourPrevu: (/** @type {number} */ n) => `${n} séance${n > 1 ? 's' : ''} prévue${n > 1 ? 's' : ''}`,
+    aujourdhui: "AUJOURD'HUI", toucheLancer: 'Touche ▶ en bas pour la commencer', enCours: 'Séance en cours : la reprendre',
+    plusAnciennes: (/** @type {number} */ n) => `Semaines plus anciennes (${n})`,
+    videAide: 'Touche ▶ en bas pour ta première séance, ou « + Séance passée » pour en noter une déjà faite.',
+    rienDePrevu: 'Rien de prévu', rienDePrevuAide: 'Construis un bloc de plusieurs semaines, ou ajoute une séance prévue.',
+    finDuPlan: (/** @type {string} */ d) => `fin du prévu · ${d}`, etApres: 'Et après ?',
+    etApresAide: (/** @type {string} */ d) => `Le bloc suivant peut commencer le ${d}.`,
+    programmeSuivi: 'programme suivi', bientot: 'commence bientôt', fini: 'terminé'
+  },
   plan: {
-    titre: 'Mon programme', aucun: 'Aucun programme', aucunAide: 'Prévois tes séances : la séance du jour t\'attendra ici, avec ses étapes.',
+    titre: 'Mon programme', dansSeances: 'Les séances prévues, semaine par semaine, sont dans Séances, sous la semaine en cours.', aucun: 'Aucun programme', aucunAide: 'Prévois tes séances : la séance du jour t\'attendra ici, avec ses étapes.',
     creer: 'Créer un programme', nom: 'Nom du programme', nomExemple: 'ex. Bloc d\'hiver', debut: 'Début',
     cetteSemaine: 'Cette semaine', semaineDu: (/** @type {string} */ d) => `Semaine du ${d}`, faites: (/** @type {number} */ f, /** @type {number} */ n) => `${f}/${n} faite${f > 1 ? 's' : ''}`,
     sautees: (/** @type {number} */ n) => `${n} sautée${n > 1 ? 's' : ''}`,
@@ -59,7 +82,7 @@ export const T = {
     repeter: 'Répéter chaque semaine', fois: (/** @type {number} */ n) => n === 1 ? 'une seule fois' : `${n} semaines`,
     enregistrer: 'Enregistrer', supprimer: 'Supprimer cette séance prévue', supprimee: 'Séance prévue supprimée.', titreManque: 'Donne-lui un titre.',
     voirFaite: 'Voir la séance faite', nEtapes: (/** @type {number} */ n) => n ? `${n} étape${n > 1 ? 's' : ''}` : 'sans étapes',
-    options: 'Programme', renommer: 'Renommer', terminer: 'Terminer ce programme', terminerAide: 'Ses séances restent dans le journal ; les séances prévues à venir disparaissent d\'Aujourd\'hui.', termine: 'Programme terminé.',
+    options: 'Programme', renommer: 'Renommer', terminer: 'Terminer ce programme', terminerAide: 'Ses séances faites restent ; les séances prévues à venir disparaissent de Séances.', termine: 'Programme terminé.',
     nouveau: 'Nouveau programme',
     // Aujourd'hui
     duJour: 'Au programme aujourd\'hui', ensuite: (/** @type {string} */ j, /** @type {string} */ t) => `Ensuite : ${j} · ${t}`, rienAujourdhui: 'Rien de prévu aujourd\'hui.',
@@ -95,7 +118,7 @@ export const T = {
     faitesSur: (/** @type {number} */ f, /** @type {number} */ n) => `${f} séance${f > 1 ? 's' : ''} faite${f > 1 ? 's' : ''} sur ${n}`,
     feuVert: 'Feu vert : le bloc a porté ses fruits, tu peux construire le suivant.', suivant: 'Construire le bloc suivant',
     enregistrerModele: 'Enregistrer comme modèle', nomModele: 'Nom du modèle', modeleEnregistre: 'Modèle enregistré.',
-    supprimer: 'Supprimer ce bloc', supprimerAide: 'Ses séances à venir disparaissent du programme ; celles déjà faites restent dans le journal.', supprime: 'Bloc supprimé.',
+    supprimer: 'Supprimer ce bloc', supprimerAide: 'Ses séances à venir disparaissent du programme ; celles déjà faites restent dans Séances.', supprime: 'Bloc supprimé.',
     options: 'Bloc', voirFiche: 'Fiche'
   },
   objectif: {
@@ -113,7 +136,7 @@ export const T = {
     enregistrer: 'Enregistrer', titreManque: 'Donne-lui quelques mots.', dateManque: 'Choisis une date.', critereManque: 'Ajoute au moins un critère.'
   },
   progres: {
-    titre: 'Progrès', voirDetail: 'Voir le détail ›',
+    titre: 'Évolution', voirDetail: 'Voir le détail ›',
     niveau: 'Mon niveau', niveauDroite: 'consolidé · 4 semaines',
     vers: (/** @type {string} */ s, /** @type {number} */ n, /** @type {number} */ r, /** @type {string} */ d) => `vers ${s} : ${n} ${d === 'voie' ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} sur ${r}`,
     pourUnNiveau: (/** @type {number} */ n, /** @type {number} */ r, /** @type {string} */ d) => `${n} ${d === 'voie' ? (n > 1 ? 'voies réussies' : 'voie réussie') : (n > 1 ? 'blocs réussis' : 'bloc réussi')} sur ${r} pour un niveau`,
@@ -127,8 +150,8 @@ export const T = {
     parCote: 'Réussis / essayés par cote · 8 semaines', parIncl: 'Réussite par inclinaison · 8 semaines', causes: 'Pourquoi ça ne passe pas · 8 semaines',
     nonDit: 'non dit', rien: 'Rien de noté sur ces 8 semaines.', sur: (/** @type {number} */ a, /** @type {number} */ b) => `${a} sur ${b}`,
     // détail semaines
-    huit: '8 dernières semaines', tempsActivite: 'temps par activité', moyenne: 'Moyenne', moyenneAide: 'séances et temps par semaine',
-    cette: 'Cette semaine', plusChargee: 'Semaine la plus chargée', effortMoyen: 'Effort moyen', effortAide: 'sur 10, d\'après les bilans', toucherSemaine: 'Toucher une semaine ouvre ses séances dans le Journal.',
+    huit: '8 dernières semaines', tempsActivite: 'temps par activité', moyenne: 'Moyenne', moyenneAide: 'séances et temps par semaine', moyennePasEncore: 'pas encore de semaine complète',
+    cette: 'Cette semaine', plusChargee: 'Semaine la plus chargée', effortMoyen: 'Effort moyen', effortAide: 'sur 10, d\'après les bilans', toucherSemaine: 'Toucher une semaine ouvre ses séances dans Séances.',
     semaineDu: (/** @type {string} */ d) => `semaine du ${d}`,
     // détail corps
     sante: 'Données de santé : restent sur ton téléphone.', douleurs8: 'Douleurs · 8 semaines', derniere: (/** @type {string} */ j) => `dernière ${j}`,
@@ -162,7 +185,7 @@ export const T = {
     ensuite: 'Ensuite, tu touches les tuiles pour noter tes passages, puis le bilan si tu veux.', creerEtNoter: 'Créer et noter les passages',
     bilan: 'Bilan', vide2: 'rien de noté', appris: 'Appris : ', prochaine: 'Pour la prochaine fois : ',
     passages: 'Passages', toucherModifier: 'touche pour modifier', passage: 'Passage', supprimerPassage: 'Supprimer ce passage',
-    passageOublie: 'Passage oublié', plusPassage: '+ Passage oublié',
+    passageOublie: 'Passage oublié', plusPassage: '+ Passage oublié', plusDouleur: '+ Douleur',
     options: 'Séance', supprimerSeance: 'Supprimer la séance', supprimerSeanceAide: 'La séance et ses passages disparaissent du journal.', supprimerOui: 'Oui, supprimer', seanceSupprimee: 'Séance supprimée.'
   },
   salles: {
@@ -182,7 +205,7 @@ export const T = {
     partirModele: 'Repartir d\'un modèle…', plusNiveau: '+ Niveau',
     niveauN: (/** @type {number} */ i) => `Niveau ${i}`, equivalenceDe: (/** @type {string} */ n) => `Équivalence de ${n}`, retirerNiveau: (/** @type {string} */ n) => `Retirer ${n}`,
     secteurs: 'Secteurs', tout: 'Tout', secteur: 'Secteur', sansSecteur: 'Sans secteur', ajouterSecteur: '+ Secteur', nomSecteur: 'Nom du secteur',
-    renommer: 'Renommer', retirer: 'Retirer la salle', retirerAide: 'La salle disparaît de la liste. Tes séances et tes passages restent dans ton journal.', retirerOui: 'Oui, retirer',
+    renommer: 'Renommer', retirer: 'Retirer la salle', retirerAide: 'La salle disparaît de la liste. Tes séances et tes passages restent dans Séances.', retirerOui: 'Oui, retirer',
     plusBloc: '+ bloc', plusVoie: '+ voie', plusBlocBtn: '+ Bloc', plusVoieBtn: '+ Voie',
     aucunBloc: 'Aucun bloc ici pour l\'instant.', aucuneVoie: 'Aucune voie ici pour l\'instant.',
     demontes: 'Démontés', historiqueGarde: (/** @type {number} */ n) => `${n} · historique gardé`,
@@ -205,7 +228,7 @@ export const T = {
     assurageDuJour: (/** @type {string} */ a) => `Assurage du jour : ${a}`,
     sansSalle: 'Ajoute d\'abord une salle (onglet Salles) pour noter tes blocs et tes voies.',
     pourAujourdhui: 'Pour aujourd\'hui',
-    quitter: 'Revenir à Aujourd\'hui (la séance continue)',
+    quitter: 'Revenir aux séances (la séance continue)',
     pause: 'Pause', reprendre: 'Reprendre', enPause: 'en pause',
     reposBtn: 'Repos', repos: 'Durée du repos', minutes: (/** @type {number} */ m) => `${m} min`, reposReste: (/** @type {string} */ t) => `repos ${t}`,
     fil: 'Derniers passages', annulerDernier: 'Annuler le dernier passage',
@@ -244,7 +267,7 @@ export const T = {
     ecrits: 'Je les ai écrits', imprimer: 'Imprimer', plusTard: 'Plus tard',
     verifier: 'Vérifions', verifierAide: 'Tape trois mots de ta feuille, sans les regarder sur l\'écran.',
     motN: (/** @type {number} */ n) => `Mot n° ${n}`, quatre: 'Les 4 premières lettres suffisent ; les accents ne comptent pas.',
-    verifierBtn: 'Vérifier', revoirMots: 'Revoir les mots', faux: (/** @type {number} */ n) => `Le mot n° ${n} ne correspond pas. Revois ta feuille.`,
+    verifierBtn: 'Vérifier', encoreMots: (/** @type {number} */ n) => n === 1 ? 'Encore 1 mot à taper' : `Encore ${n} mots à taper`, revoirMots: 'Revoir les mots', faux: (/** @type {number} */ n) => `Le mot n° ${n} ne correspond pas. Revois ta feuille.`,
     prete: 'Clé de secours gardée.',
     revoirTitre: 'Ma clé de secours', revoirAide: 'Les mêmes 12 mots ouvrent toutes tes sauvegardes faites depuis leur création.',
     verifierFeuille: 'Vérifier ma feuille', nouvelle: 'Nouvelle clé…',
@@ -285,11 +308,14 @@ export const T = {
     profil: 'Mon profil', prenom: 'Prénom', discipline: 'Discipline préférée', salleDefaut: 'Salle par défaut',
     niveauDepart: 'Niveau de départ', niveauDepartAide: 'facultatif : sinon calculé à partir de tes passages', jeNeSaisPas: 'Je ne sais pas',
     apparence: 'Apparence', auto: 'Auto', clair: 'Clair', sombre: 'Sombre', autoAide: 'Auto = comme le téléphone',
+    mesSalles: 'Mes salles', gererSalles: 'Gérer les salles', ajouterSalle: 'Ajouter une salle', gererSallesAide: 'ajouter, recevoir ou partager une salle',
+    salleDefautAide: "proposée tant que tu n'as pas fait de séance ; ensuite, c'est la dernière salle de l'activité",
+    changerCode: 'Changer le code', activerFaceId: 'Activer Face ID', activerFaceIdAide: 'ton code actuel sera demandé', retirerFaceId: 'Retirer Face ID',
     securite: 'Ouverture et sécurité', ouvrirAvec: 'Ouvrir avec', reverrouiller: 'Reverrouiller après', reverrouillerAide: 'jamais pendant une séance', minutes: (/** @type {number} */ n) => `${n} min`,
     modes: { faceid: 'Face ID + code', code: 'Code seul', sans: 'Sans code' },
     donnees: 'Effacer', donneesAide: 'Tout reste sur ce téléphone, chiffré. Sans sauvegarde ni clé de secours, rien ne peut être récupéré.',
     sauvegarde: 'Sauvegarde', sauverMaintenant: 'Sauvegarder maintenant', derniere: (/** @type {string} */ d) => `dernière : ${d} · chiffrée`, jamais: 'jamais faite',
-    rappel: 'Me le rappeler', rappelAide: 'une ligne sur Aujourd\'hui', frequences: /** @type {Record<string, string>} */ ({ '3': 'Tous les 3 jours', '7': 'Chaque semaine', '14': 'Toutes les 2 semaines', '30': 'Chaque mois', '0': 'Jamais' }),
+    rappel: 'Me le rappeler', rappelAide: 'une ligne en haut de Séances', frequences: /** @type {Record<string, string>} */ ({ '3': 'Tous les 3 jours', '7': 'Chaque semaine', '14': 'Toutes les 2 semaines', '30': 'Chaque mois', '0': 'Jamais' }),
     cle: 'Clé de secours', cleVerifiee: (/** @type {string} */ d) => `vérifiée le ${d}`, cleACreer: 'à créer, pour pouvoir sauvegarder', revoir: 'Revoir', creer: 'Créer',
     ouvrirSauvegarde: 'Ouvrir une sauvegarde', ouvrirSauvegardeAide: 'ajoute ce qui manque, n\'efface rien',
     enClair: 'Mes données en clair', exporter: 'Exporter en CSV', exporterAide: 'pour Excel ; non chiffré, douleurs comprises',

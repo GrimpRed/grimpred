@@ -50,7 +50,16 @@ export function tuile(bloc, echelle, o = {}) {
     'aria-pressed': o.choisie ? 'true' : undefined,
     on: o.onclick ? { click: o.onclick } : undefined
   },
-  h('span.haut', h('span.cote', niveau), inclinaison(incl.trace)),
-  h('span.bas-tuile', bas),
+  // B1 : un nom long (« Orange ») prend toute la largeur ; l'inclinaison descend en bas à gauche.
+  ...(niveau.length > 3
+    ? [h('span.haut', h('span.cote.longue', niveau)), h('span.bas-tuile.avec-incl', inclinaison(incl.trace), h('span', bas))]
+    : [h('span.haut', h('span.cote', niveau), inclinaison(incl.trace)), h('span.bas-tuile', bas)]),
   o.marque ?? null);
 }
+
+/**
+ * Texte d'une mini-tuile (fil de séance, listes) : 3 caractères au plus (B2) ;
+ * un niveau-couleur « Orange » devient « Ora ».
+ * @param {string} niveau
+ */
+export const court = (niveau) => niveau.length > 3 ? niveau.slice(0, 3) : niveau;
