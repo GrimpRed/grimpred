@@ -50,7 +50,7 @@ function ecranMots(racine, mots, o) {
       h('button.btn.principal', { on: { click: o.suite } }, o.titre ? K.verifierFeuille : K.ecrits),
       h('button.btn.moyen', { on: { click: () => window.print() } }, K.imprimer),
       ...(o.autres ?? []),
-      o.plusTard && h('button.btn.moyen', { style: 'border-color:transparent', on: { click: o.plusTard } }, K.plusTard))));
+      o.plusTard && h('button.btn.moyen', { on: { click: o.plusTard } }, K.plusTard))));
 }
 
 /**

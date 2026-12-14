@@ -7,9 +7,9 @@ import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import { resumePlan } from './programme.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet } from '../session.js';
+import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { duree, hm, lundi, resume, JOUR } from '../noyau/calculs.js';
+import { duree, hm, resume, JOUR } from '../noyau/calculs.js';
 import { teinte } from '../noyau/echelles.js';
 import { passagesDe, panneauDouleur } from './seance.js';
 import { ecranBilan, EFFORT } from './bilan.js';
@@ -79,9 +79,9 @@ export function vueMois(racine, retour) {
     h('div.contenu',
       h('section.carte',
         h('div', { style: 'display:flex;align-items:center;justify-content:space-between' },
-          h('button.btn.petit-btn', { 'aria-label': J.moisPrecedent, on: { click: () => { etat.mois--; ici(); } } }, '‹'),
+          h('button.btn.petit-btn.fleche-nav', { 'aria-label': J.moisPrecedent, on: { click: () => { etat.mois--; ici(); } } }, '‹'),
           h('b', date(debut, { month: 'long', year: 'numeric' })),
-          h('button.btn.petit-btn', { 'aria-label': J.moisSuivant, on: { click: () => { etat.mois++; ici(); } } }, '›')),
+          h('button.btn.petit-btn.fleche-nav', { 'aria-label': J.moisSuivant, on: { click: () => { etat.mois++; ici(); } } }, '›')),
         h('div.cal', ...T.aujourdhui.jours.map(x => h('span.entete-cal', x)), ...cases)),
       ...duMois.map(s => carteSeance(s, ouvrir(s))))));
 }
@@ -109,7 +109,7 @@ export function seancePassee(racine, id, retour, o = {}) {
     h('div.rangee', { style: 'flex-wrap:nowrap' },
       ...(/** @type {const} */ ([['ok', '✓', T.seance.reussi], ['sec', 'sec', T.seance.sec], ['echec', '✗', T.seance.echoue]])).map(([k, sym, lib]) =>
         h('button.btn.resultat', { class: k === 'ok' ? 'ok' : k === 'echec' ? 'echec' : '', 'aria-label': lib, 'aria-pressed': String(lire(p, 'resultat') === k), on: { click: async () => { await changer(p, { resultat: k }); fermer(); ici(); } } }, sym))),
-    h('button.btn.danger.moyen', { on: { click: async () => { await changer(p, { supprime: true }); fermer(); ici(); } } }, J.supprimerPassage)
+    h('button.btn.danger.moyen', { on: { click: async () => { const r = await supprimer([p]); fermer(); ici(); message(J.passageSupprime, { annuler: async () => { await r(); ici(); } }); } } }, J.supprimerPassage)
   ]);
 
   const passageOublie = () => {
@@ -132,7 +132,7 @@ export function seancePassee(racine, id, retour, o = {}) {
     h('button.ligne', { on: { click: () => { fermer(); ecranBilan(racine, id, ici); } } }, h('span.lib', J.modifierSeance, h('span.petit', J.modifierSeanceAide)), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(J.supprimerSeance, f2 => [
       h('p', { style: 'margin:0' }, J.supprimerSeanceAide),
-      h('button.btn.danger', { on: { click: async () => { for (const p of ps) await changer(p, { supprime: true }); await changer(s, { supprime: true }); f2(); retour(); message(J.seanceSupprimee); } } }, J.supprimerOui)]); } } },
+      h('button.btn.danger', { on: { click: async () => { const r = await supprimer([...ps, s]); f2(); retour(); message(J.seanceSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, J.supprimerOui)]); } } },
       h('span.lib', { style: 'color:var(--echec-texte)' }, J.supprimerSeance)))]);
 
   const grimpe = act === 'bloc' || act === 'voie';
@@ -148,7 +148,7 @@ export function seancePassee(racine, id, retour, o = {}) {
       h('section.entete-act', { class: act },
         h('span.ligne-titre', h('span.pilule-claire', T.seance.activites[/** @type {keyof typeof T.seance.activites} */ (act)]),
           h('span.petit', [date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric', month: 'short' }), `${heure(Number(lire(s, 'debut', 0)))} – ${heure(Number(lire(s, 'fin', 0)))}`, salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
-        h('b.titre-act', titre),
+        titre !== T.seance.activites[/** @type {keyof typeof T.seance.activites} */ (act)] && h('b.titre-act', titre), // V4
         h('span.petit', [hm(r.duree), lire(s, 'effort', 0) ? J.effortSur10(Number(lire(s, 'effort', 0))) : '', lire(s, 'forme', '') ? T.bilan.formes[/** @type {keyof typeof T.bilan.formes} */ (lire(s, 'forme', ''))] : ''].filter(Boolean).join(' · '))),
       // En bref
       (grimpe || plan) && h('section.carte', h('b', J.enBref),

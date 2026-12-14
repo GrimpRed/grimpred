@@ -6,7 +6,7 @@
 import { h, afficher, panneau, message, picto } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet } from '../session.js';
+import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { FICHES, ROUTINES } from '../donnees/bibliotheque.js';
 import { CATEGORIES, fiche as ficheDe } from '../noyau/assistant.js';
@@ -27,8 +27,8 @@ const suiviDe = (nom) => coffre.liste('exercice').find(e => e.carnet === monCarn
 const FAMILLES = /** @type {Array<[string, string, string[]]>} */ ([
   ['Technique', 'var(--t-niveau)', ['Pieds', 'Dévers', 'Corps et équilibre', 'Hanches', 'Prises et positions', 'Dynamique', 'En tête et falaise', 'Allure et technique']],
   ['Force et gainage', 'var(--t-corps)', ['Gainage', 'Haut du corps', 'Épaules et dos', 'Endurance', 'Jeux et endurance']],
-  ['Mental et méthode', 'var(--t-semaine)', ['Méthode', 'Apprendre', 'Méthodes de séance']],
-  ['Prévention et récupération', 'var(--ok)', ['Prévention', 'Récupération', 'Peau']],
+  ['Mental et méthode', 'var(--rubrique)', ['Méthode', 'Apprendre', 'Méthodes de séance']],
+  ['Prévention et récupération', 'var(--rubrique)', ['Prévention', 'Récupération', 'Peau']],
   ['Tests', 'var(--t-histo)', ['Tests']]
 ]);
 const NIVEAUX = ['Débutant', 'Intermédiaire', 'Avancé'];
@@ -151,7 +151,7 @@ export function ecranFiche(racine, nom, retour) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', f.nom), h('button.icone', { 'aria-label': T.options, on: { click: () => panneau(f.nom, fermer => [h('div.lignes',
       h('button.ligne', { on: { click: () => { fermer(); editeurFiche(racine, f.id ? f : { ...f }, ici, f.id ? undefined : f.nom); } } }, h('span.lib', B.modifier, h('span.petit', f.aMoi || f.id ? '' : B.maVersionAide)), h('span.val', '›')),
       f.original && h('button.ligne', { on: { click: async () => { fermer(); if (f.id) await changer(/** @type {Element} */ (coffre.trouver(f.id)), { supprime: true }); ici(); } } }, h('span.lib', B.revenirOriginale), h('span.val', '›')),
-      f.aMoi && f.id && h('button.ligne', { on: { click: async () => { fermer(); await changer(/** @type {Element} */ (coffre.trouver(/** @type {string} */ (f.id))), { supprime: true }); retour(); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, B.supprimerFiche)))]) } }, '⋯')),
+      f.aMoi && f.id && h('button.ligne', { on: { click: async () => { fermer(); const r = await supprimer([/** @type {Element} */ (coffre.trouver(/** @type {string} */ (f.id)))]); retour(); message(B.ficheSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, B.supprimerFiche)))]) } }, '⋯')),
     h('div.contenu',
       (f.aMoi || f.original) && h('span.petit', f.aMoi ? B.aMoi : B.versionModifiee),
       h('section.carte', { style: 'gap:10px' }, h('h2', B.monEtat, h('span.petit', faits.length ? B.faitFois(faits.length, new Date(Math.max(...faits)).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' })) : B.jamaisFait)),
@@ -202,7 +202,7 @@ export function ecranBibliotheque(racine, retour) {
   }).filter(Boolean);
   // routines, repliées par genre
   const genres = [...new Set(Object.values(ROUTINES).map(r => r.genre))];
-  const routines = !filtre && h('section.carte-t.famille', { style: '--t:var(--ocre)' },
+  const routines = !filtre && h('section.carte-t.famille', { style: '--t:var(--rubrique)' },
     h('button.tete-t', { 'aria-expanded': String(etat.ouvertes.has('routines')), on: { click: () => { if (etat.ouvertes.has('routines')) etat.ouvertes.delete('routines'); else etat.ouvertes.add('routines'); ici(); } } },
       h('span.rond', picto(ICO_LIVRES, { taille: 17 })), h('b', B.routines), h('span.droite', `${Object.keys(ROUTINES).length} ${etat.ouvertes.has('routines') ? '▾' : '▸'}`)),
     etat.ouvertes.has('routines') && h('div.corps-t', ...genres.map(g => h('div.categorie', h('b', { style: 'display:block;padding:6px 0' }, B.genres[/** @type {keyof typeof B.genres} */ (g)] ?? g),

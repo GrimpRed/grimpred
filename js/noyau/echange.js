@@ -179,6 +179,8 @@ export const LOCAUX = new Set(['identite', 'lien', 'grimpeur']);
 const COMMUNS = new Set(['salle', 'secteur', 'bloc']);
 /** Champs « notes » de santé (ce que j'ai appris…). */
 const NOTES = ['appris', 'note'];
+/** A2 (audit 0.7) : champs qui ne quittent jamais le téléphone, quel que soit le partage (la photo du profil). */
+export const JAMAIS_ENVOYES = ['photo'];
 
 /**
  * Ce qui part dans un envoi.
@@ -194,9 +196,10 @@ export function aEnvoyer(tous, o) {
   return tous.filter(e => !LOCAUX.has(e.type) && (COMMUNS.has(e.type) || e.carnet === o.carnet))
     .filter(e => o.role === 'coach' || e.type !== 'douleur' || sante.douleurs)
     .map(e => {
-      if (o.role === 'coach' || sante.notes || !NOTES.some(n => n in e.champs)) return e;
+      const retirer = [...JAMAIS_ENVOYES, ...(o.role === 'coach' || sante.notes ? [] : NOTES)].filter(n => n in e.champs);
+      if (!retirer.length) return e;
       const champs = { ...e.champs };
-      for (const n of NOTES) delete champs[n];
+      for (const n of retirer) delete champs[n];
       return { ...e, champs };
     });
 }
@@ -204,8 +207,18 @@ export function aEnvoyer(tous, o) {
 /**
  * Ce qui est accepté d'un envoi : seulement le carnet attendu (celui du grimpeur
  * du lien) et les salles ; rien de local, rien d'un autre carnet.
- * @param {Element[]} recus @param {string} carnet
+ * @param {Element[]} recus @param {string} carnet @param {number} [maintenant]
  */
-export function aAccepter(recus, carnet) {
-  return recus.filter(e => !LOCAUX.has(e.type) && (COMMUNS.has(e.type) || e.carnet === carnet));
+export function aAccepter(recus, carnet, maintenant = Date.now()) {
+  return recus.filter(e => !LOCAUX.has(e.type) && (COMMUNS.has(e.type) || e.carnet === carnet)).map(e => borner(e, maintenant));
+}
+
+/**
+ * A5 (audit 0.7) : une date de modification dans le futur (horloge décalée ou fichier
+ * fabriqué) gagnerait toutes les fusions suivantes ; on la ramène à maintenant.
+ * @param {Element} e @param {number} maintenant @returns {Element}
+ */
+export function borner(e, maintenant) {
+  if (!Object.values(e.champs).some(c => c.t > maintenant)) return e;
+  return { ...e, champs: Object.fromEntries(Object.entries(e.champs).map(([k, c]) => [k, c.t > maintenant ? { ...c, t: maintenant } : c])) };
 }

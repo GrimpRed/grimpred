@@ -6,6 +6,7 @@
 
 export const FORMAT_SALLE = 'grimpred-salle';
 const TYPES_PERMIS = new Set(['salle', 'secteur', 'bloc']);
+const CHAMPS_REFUSES = new Set(['supprime']);
 const ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /**
@@ -22,10 +23,13 @@ export function exporterSalle(salle, secteurs, blocs) {
 
 /**
  * Lit un fichier de salle reçu. Refuse tout ce qui n'est pas une salle, ses secteurs ou ses blocs.
- * @param {string} texte
+ * A5 (audit 0.7) : le fichier est en clair et peut venir de n'importe qui. Il ne peut rien
+ * supprimer (« supprime » refusé ; « archive » ne vaut que pour un bloc nouveau, voir importerSalle), et une date
+ * dans le futur est ramenée à maintenant (sinon elle gagnerait toutes les fusions).
+ * @param {string} texte @param {number} [maintenant]
  * @returns {Element[]}
  */
-export function lireSalle(texte) {
+export function lireSalle(texte, maintenant = Date.now()) {
   /** @type {any} */
   let d;
   try { d = JSON.parse(texte); } catch { throw new Error('fichier illisible'); }
@@ -42,7 +46,8 @@ export function lireSalle(texte) {
     for (const [k, c] of Object.entries(e.champs)) {
       const ch = /** @type {any} */ (c);
       if (!ch || typeof ch.t !== 'number' || typeof ch.a !== 'string') throw new Error('champ refusé');
-      champs[k] = { v: ch.v, t: ch.t, a: ch.a };
+      if (CHAMPS_REFUSES.has(k)) continue;
+      champs[k] = { v: ch.v, t: Math.min(ch.t, maintenant), a: ch.a };
     }
     return /** @type {Element} */ ({ id: e.id, type: e.type, carnet: String(e.carnet ?? ''), auteur: String(e.auteur ?? ''), champs });
   });

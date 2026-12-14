@@ -48,7 +48,8 @@ async function identite() {
 /** Pastille d'un grimpeur : initiale cerclée de sa couleur (D11). @param {Element|undefined} g @param {boolean} [plein] */
 export function pastille(g, plein = false) {
   const n = g ? Number(lire(g, 'couleur', 0)) % 8 : -1;
-  return h('span.initiale', { class: `${n < 0 ? 'moi' : 'g' + n}${plein ? ' pleine' : ''}`, 'aria-hidden': 'true' }, g ? initiale(String(lire(g, 'prenom', ''))) : '•');
+  // retour de Red (14/12) : « Mon carnet » montrait « • » au lieu de son initiale
+  return h('span.initiale', { class: `${n < 0 ? 'moi' : 'g' + n}${plein ? ' pleine' : ''}`, 'aria-hidden': 'true' }, g ? initiale(String(lire(g, 'prenom', ''))) : (monPrenom() ? initiale(monPrenom()) : '•'));
 }
 
 /**
@@ -182,13 +183,13 @@ function ficheGrimpeur(racine, id, retour) {
     h('div.contenu',
       h('button.carte-personne', { class: `p${Number(lire(g, 'couleur', 0)) % 8}`, on: { click: () => { choisirCarnet(c); (ouvrirCarnet ?? retour)(); } } },
         h('span.initiale-blanche', initiale(prenom)), h('span.corps', h('b', prenom), h('span', [K.ouvrirCarnet, lire(g, 'mineur', false) && accord ? K.accordDe(accord.nom, accord.date) : ''].filter(Boolean).join(' · '))), h('span', '›')),
-      carteT('var(--lisere)', ICO_GROUPE, K.lien, l ? K.relie : K.sansAppCourt,
+      carteT('var(--rubrique)', ICO_GROUPE, K.lien, l ? K.relie : K.sansAppCourt,
         l && ligne(K.dernierEnvoi, lire(l, 'dernierEnvoi', 0) ? date(Number(lire(l, 'dernierEnvoi', 0))) : '—'),
         l && ligne(K.dernierRecu, lire(l, 'dernierRecu', 0) ? date(Number(lire(l, 'dernierRecu', 0))) : '—'),
         l ? h('button.btn.principal', { on: { click: () => preparerEnvoi(l, false, ici) } }, K.envoyerA(prenom))
           : h('button.btn.tonal', { on: { click: () => ecranRelier(racine, ici, { existant: g }) } }, K.relierExistant),
         h('span.petit', l ? K.envoyerAide : K.sansAppAide)),
-      l && carteT('var(--t-corps)', ICO_CADENAS, K.cequIlPartage, K.cestLuiQuiChoisit,
+      l && carteT('var(--douleur)', ICO_CADENAS, K.cequIlPartage, K.cestLuiQuiChoisit,
         ligne(T.seance.douleur, (/** @type {any} */ (s))?.douleurs ? K.oui : K.non), ligne(K.notes, (/** @type {any} */ (s))?.notes ? K.oui : K.non)))));
 }
 
@@ -388,7 +389,7 @@ export function ecranMonCoach(racine, retour) {
         return h('section.carte.carte-coach', { style: 'padding:0;overflow:hidden;gap:0' },
           h('div.carte-personne', { class: `p${Number(lire(l, 'couleur', 0)) % 8}`, style: 'border-radius:0;box-shadow:none' },
             h('span.initiale-blanche', initiale(prenom)), h('span.corps', h('b', prenom), h('span', lire(l, 'depuis', 0) ? K.relieDepuisLe(date(Number(lire(l, 'depuis', 0)))) : K.relie)),
-            h('button.icone', { 'aria-label': T.options, style: 'color:#fff;border-color:#fff', on: { click: options } }, '⋯')),
+            h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
           h('div', { style: 'padding:12px 14px;display:flex;flex-direction:column;gap:8px' },
             h('span.etiquette', K.envoyerTitre),
             h('span', { style: 'font-size:14px' }, j < 0 ? K.jamaisEnvoye : K.dernierEnvoiIlYa(j), ' · ', h('b', K.seancesDepuis(seancesDepuis(l)))),

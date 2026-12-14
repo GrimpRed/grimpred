@@ -8,7 +8,7 @@ import { ICO } from './tuiles.js';
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet, choisirCarnet, proprietaire } from '../session.js';
+import { ajouter, changer, monCarnet, choisirCarnet, proprietaire, supprimer } from '../session.js';
 import { estCoach, grimpeurs, grimpeurDe, pastille, nomDuCarnet } from './coach.js';
 import { nouvelId } from '../noyau/ids.js';
 import { lire } from '../noyau/modele.js';
@@ -231,7 +231,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   };
   const annulerDernier = async () => {
     const d = ps[ps.length - 1];
-    if (d) { await changer(d, { supprime: true }); ici({}); }
+    if (d) { const r = await supprimer([d]); ici({}); message(X.douleurRetiree, { annuler: async () => { await r(); ici({}); } }); }
   };
   // Q71 : ✎ du panneau d'un bloc = le passage (repos après un sec, assurage de ce passage)
   const plus = () => {

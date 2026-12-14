@@ -8,7 +8,7 @@ import * as coffre from '../stockage/coffre.js';
 import { lireMeta, ecrireMeta } from '../stockage/base.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
 import * as theme from '../adaptateurs/theme.js';
-import { monCarnet, fixerCarnet } from '../session.js';
+import { fixerCarnet, proprietaire } from '../session.js';
 import { chiffrerSauvegarde, dechiffrerSauvegarde, lireEntete, resumeContenu } from '../noyau/sauvegarde.js';
 import { depuisMots, decouper, completer, reconnaitre } from '../noyau/mots.js';
 import { exporterCsv } from '../noyau/csv.js';
@@ -42,7 +42,7 @@ export function changementsDepuis() {
  */
 export function rappelDu(maintenant = Date.now()) {
   if (etat.rappel === 0) return false;
-  if (!etat.derniere) return coffre.liste('seance').some(s => s.carnet === monCarnet());
+  if (!etat.derniere) return coffre.liste('seance').some(s => s.carnet === proprietaire());
   return maintenant - etat.derniere >= etat.rappel * JOUR && changementsDepuis() > 0;
 }
 
@@ -62,7 +62,8 @@ export async function sauvegarder(racine, apres) {
   const entropie = await coffre.lireSecours();
   if (!entropie) { creerCle(racine, { retour: apres, fini: async () => { etat.cle = true; await sauvegarder(racine, apres); } }); return; }
   /** @type {Contenu} */
-  const contenu = { carnet: monCarnet(), elements: coffre.tous(), reglages: { theme: await theme.lire(), rappelSauvegarde: etat.rappel } };
+  // A1 (audit 0.7) : toujours le carnet du propriétaire, même si le coach a le carnet d'un grimpeur ouvert
+  const contenu = { carnet: proprietaire(), elements: coffre.tous(), reglages: { theme: await theme.lire(), rappelSauvegarde: etat.rappel } };
   const texte = await chiffrerSauvegarde(entropie, contenu);
   const r = await envoyer(S.nomFichier(isoJour(new Date())), texte, 'application/octet-stream', S.prete2);
   if (r === 'annule') { message(S.annulee); return; }
@@ -103,7 +104,9 @@ async function envoyer(nom, contenu, type, titre) {
  */
 export function lignesRappel(racine, revenir) {
   if (!etat.cle) return [h('button.carte-lien.rappel-ligne', { on: { click: () => creerCle(racine, { retour: revenir, fini: () => { etat.cle = true; revenir(); } }) } },
-    picto(PICTOS.alerte, { taille: 18 }), h('b', { style: 'flex:1' }, T.secours.aCreer), h('span.petit', T.secours.aCreerAide))];
+    picto(PICTOS.alerte, { taille: 18 }),
+    // V1 (0.6.5) : le détail sous le titre, sur toute la largeur
+    h('span', { style: 'flex:1;display:flex;flex-direction:column;gap:2px;min-width:0' }, h('b', T.secours.aCreer), h('span.petit', T.secours.aCreerAide)), h('span.fleche', '›'))];
   if (!rappelDu()) return [];
   const jours = Math.floor((Date.now() - etat.derniere) / JOUR);
   return [h('div.rappel', { style: 'flex-direction:row;align-items:center;gap:12px;padding:12px 14px' },
@@ -117,7 +120,7 @@ export function lignesRappel(racine, revenir) {
  * Panneau d'export CSV.
  */
 export function panneauCsv() {
-  const x = exporterCsv(coffre.tous(), monCarnet());
+  const x = exporterCsv(coffre.tous(), proprietaire());
   panneau(T.csv.titre, fermer => [
     h('p', { style: 'margin:0;font-size:14px;line-height:1.45;color:var(--gris)' }, T.csv.aide1, h('b', { style: 'color:var(--encre)' }, x.nom), T.csv.aide2),
     h('div.lignes-csv', ...Object.entries(x.lignes).map(([nom, n]) => h('span', `✓ ${nom} `, h('span.petit', `· ${T.csv.lignes(n)}`)))),
@@ -249,7 +252,7 @@ export function ecranResume(racine, c, o) {
  * @param {{neuf: boolean}} o  neuf : téléphone qui vient d'être configuré
  */
 export async function integrer(c, entropie, o) {
-  const ancien = monCarnet();
+  const ancien = proprietaire();
   if (ancien && ancien !== c.carnet) {
     const profilRecu = c.elements.some(e => e.type === 'profil' && e.carnet === c.carnet && e.champs.supprime?.v !== true);
     for (const e of coffre.tous().filter(x => x.carnet === ancien)) {

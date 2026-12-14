@@ -56,10 +56,10 @@ export function ongletOutils(racine, nav) {
     h('header.entete', h('h1.grand', O.titre)),
     h('div.contenu',
       h('div.grille-tuiles',
-        grandeTuile({ teinte: 'var(--maison)', ico: ICO.livres, titre: O.biblio, sous: O.biblioSous(FICHES.length, maitrisees), onclick: () => ecranBibliotheque(racine, nav.revenir), nom: 'biblio' }),
-        grandeTuile({ teinte: due ? 'var(--orange)' : 'var(--ok)', ico: ICO.sauve, titre: O.sauvegarde, grand: jours < 0 ? T.sauvegarde.jamais : T.sauvegarde.ilYa(jours), sous: due && n > 0 ? O.aFaire(n) : '', onclick: () => afficherReglages(racine, o, 'sauvegarde'), nom: 'sauvegarde' }),
-        grandeTuile({ teinte: 'var(--voie)', ico: ICO.recoit, titre: O.ouvrir, sous: O.ouvrirSous, onclick: () => ouvrirUnFichier(racine, nav.revenir), nom: 'ouvrir' }),
-        grandeTuile({ teinte: 'var(--lisere)', ico: ICO.donnees, titre: O.donnees, sous: O.donneesSous, onclick: () => afficherReglages(racine, o, 'donnees'), nom: 'donnees' }),
-        grandeTuile({ teinte: 'var(--gris)', ico: ICO.reglages, titre: O.reglages, sous: O.reglagesSous, onclick: () => afficherReglages(racine, o, 'reglages'), nom: 'reglages' })))
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.livres, titre: O.biblio, sous: O.biblioSous(FICHES.length, maitrisees), onclick: () => ecranBibliotheque(racine, nav.revenir), nom: 'biblio' }),
+        grandeTuile({ teinte: due || jours < 0 ? 'var(--orange)' : 'var(--ok)', ico: ICO.sauve, titre: O.sauvegarde, grand: jours < 0 ? T.sauvegarde.jamais : T.sauvegarde.ilYa(jours), sous: due && n > 0 ? O.aFaire(n) : '', onclick: () => afficherReglages(racine, o, 'sauvegarde'), nom: 'sauvegarde' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.recoit, titre: O.ouvrir, sous: O.ouvrirSous, onclick: () => ouvrirUnFichier(racine, nav.revenir), nom: 'ouvrir' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.donnees, titre: O.donnees, sous: O.donneesSous, onclick: () => afficherReglages(racine, o, 'donnees'), nom: 'donnees' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.reglages, titre: O.reglages, sous: O.reglagesSous, onclick: () => afficherReglages(racine, o, 'reglages'), nom: 'reglages' })))
   ];
 }

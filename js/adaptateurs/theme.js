@@ -7,9 +7,10 @@ import { lireMeta, ecrireMeta } from '../stockage/base.js';
 
 /** @param {Theme} t */
 export function appliquer(t) {
-  const r = document.documentElement;
-  if (t === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+  // 0.6.5 (S1) : le thème est toujours écrit sur <html> (Auto résolu ici, et à chaque changement du
+  // téléphone, voir app.js) ; le style n'a donc qu'une seule définition du sombre.
   const sombre = t === 'sombre' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', sombre ? 'sombre' : 'clair');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sombre ? '#1C1815' : '#EDE3D3');
 }
 

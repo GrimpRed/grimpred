@@ -64,7 +64,13 @@ let cacheDepuis = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { cacheDepuis = Date.now(); return; }
   const m = await coffre.meta();
-  if (coffre.estOuvert() && m && m.mode !== 'sans' && !seanceEnCours() && Date.now() - cacheDepuis > delaiReverrouillage()) {
+  if (!coffre.estOuvert() || !m || m.mode === 'sans') return;
+  // A4 (audit 0.7) : une séance oubliée s'arrête d'office (3 h après le dernier passage) avant de
+  // décider du verrou ; sinon elle empêcherait pour toujours de reverrouiller.
+  const s = seanceEnCours();
+  const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
+  if (s && fin !== null) await changer(s, { fin, finAuto: true });
+  if (!seanceEnCours() && Date.now() - cacheDepuis > delaiReverrouillage()) {
     actions.verrouiller();
   }
 });

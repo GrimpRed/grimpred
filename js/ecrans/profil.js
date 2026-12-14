@@ -87,9 +87,9 @@ export function ongletProfil(racine, nav) {
   // Mon coach / Mes grimpeurs
   const liensCoach = coffre.liste('lien').filter(l => l.carnet === proprietaire() && String(lire(l, 'role', '')) === 'coach' && !lire(l, 'fin', false));
   const quatrieme = coach
-    ? grandeTuile({ teinte: 'var(--lisere)', ico: ICO.groupe, titre: T.coach.mesGrimpeurs, grand: P.nGrimpeurs(grimpeurs().length), onclick: () => ecranGrimpeurs(racine, nav.revenir), nom: 'grimpeurs' })
+    ? grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.groupe, titre: T.coach.mesGrimpeurs, grand: P.nGrimpeurs(grimpeurs().length), onclick: () => ecranGrimpeurs(racine, nav.revenir), nom: 'grimpeurs' })
     : grandeTuile({
-      teinte: 'var(--lisere)', ico: ICO.groupe, titre: liensCoach.length > 1 ? P.mesCoachs : T.coach.monCoach, nom: 'coach',
+      teinte: 'var(--rubrique)', ico: ICO.groupe, titre: liensCoach.length > 1 ? P.mesCoachs : T.coach.monCoach, nom: 'coach',
       grand: liensCoach.length > 1 ? P.nCoachs(liensCoach.length) : liensCoach.length ? String(lire(liensCoach[0], 'prenom', '')) : P.aucunCoach,
       sous: liensCoach.length === 1 && lire(liensCoach[0], 'dernierEnvoi', 0) ? P.envoyeIlYa('', Math.floor((Date.now() - Number(lire(liensCoach[0], 'dernierEnvoi', 0))) / 86_400_000)).replace(/^ · /, '') : '',
       onclick: () => ecranMonCoach(racine, nav.revenir)
@@ -104,9 +104,9 @@ export function ongletProfil(racine, nav) {
     h('div.contenu',
       entete,
       h('div.grille-tuiles',
-        grandeTuile({ teinte: 'var(--ocre-f)', ico: ICO.profil, titre: P.mesInfos, grand: h('span', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b.grand-tuile', P.nJoursSemaine(nbJours)), septJours(j.jours.map(x => x[0] ?? ''))), onclick: () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'infos'), nom: 'infos' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.profil, titre: P.mesInfos, grand: h('span', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b.grand-tuile', P.nJoursSemaine(nbJours)), septJours(j.jours.map(x => x[0] ?? ''))), onclick: () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'infos'), nom: 'infos' }),
         grandeTuile({ teinte: 'var(--prog)', ico: ICO.cible, titre: P.monObjectif, grand: objGrand, sous: objSous, onclick: () => o ? ecranObjectif(racine, nav.revenir) : editeurObjectif(racine, nav.revenir), nom: 'objectif' }),
-        grandeTuile({ teinte: '#2470AE', ico: ICO.salle, titre: P.mesSalles, nom: 'salles',
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.salle, titre: P.mesSalles, nom: 'salles',
           grand: h('span', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b.grand-tuile', P.nSalles(salles.length)), salles.length > 0 && h('span.carres-salles', ...salles.slice(0, 6).map(s => h('span', { style: `background:${couleurDe(s)}` })))),
           sous: salles.map(s => String(lire(s, 'nom', ''))).join(' · '),
           onclick: () => salles.length ? ecranSalles(racine, nav.revenir) : nouvelleSalleDepuis(racine, nav.revenir) }),

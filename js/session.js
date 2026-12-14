@@ -26,8 +26,6 @@ export function monCarnet() { return carnet; }
 export function proprietaire() { return proprio; }
 /** Le coach ouvre le carnet d'un grimpeur (ou revient au sien). @param {string} c */
 export function choisirCarnet(c) { carnet = c || proprio; }
-export function estMonCarnet() { return carnet === proprio; }
-
 /**
  * @param {TypeElement} type
  * @param {Record<string, unknown>} valeurs
@@ -63,4 +61,16 @@ export async function ajouterChezMoi(type, valeurs) {
 /** La séance en cours de ce carnet (au plus une), ou undefined. */
 export function seanceEnCours() {
   return coffre.liste('seance').find(s => s.carnet === carnet && !s.champs.fin?.v);
+}
+
+/**
+ * Supprime des éléments (marque « supprimé », D3) et renvoie de quoi les rétablir
+ * (F2 : « Annuler » pendant 5 s après une suppression).
+ * @param {Element[]} els
+ * @returns {Promise<() => Promise<void>>}
+ */
+export async function supprimer(els) {
+  const ids = els.map(e => e.id);
+  for (const e of els) await changer(/** @type {Element} */ (coffre.trouver(e.id) ?? e), { supprime: true });
+  return async () => { for (const id of ids) { const e = coffre.trouver(id); if (e) await changer(e, { supprime: false }); } };
 }

@@ -114,7 +114,7 @@ export async function demarrer(racine, fini) {
           else creer(c);
         }
       });
-      afficher(racine, h('section.ecran',
+      afficher(racine, h('section.ecran.nuit',
         h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: comment } }, '‹'), h('h1', T.code.titre)),
         h('div.contenu', { style: 'align-items:center;padding-top:24px' }, p.el)));
       p.el.focus();
@@ -124,7 +124,7 @@ export async function demarrer(racine, fini) {
 
   /** @param {string} [code] */
   const creer = async (code) => {
-    afficher(racine, h('section.ecran', h('div.verrou', h('div.nom', T.app), h('p.aide', { role: 'status' }, T.attente))));
+    afficher(racine, h('section.ecran.nuit', h('div.verrou', h('div.nom', T.app), h('p.aide', { role: 'status' }, T.attente))));
     let mode = choix.mode;
     let prf = null;
     if (mode === 'faceid') {

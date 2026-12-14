@@ -6,7 +6,7 @@
 import { h, afficher, panneau, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet } from '../session.js';
+import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { JOUR, lundi } from '../noyau/calculs.js';
 import { phasesParDefaut, joursHabituels, filRougePropose, proposer, semainesDePratique, prochainLundi, etatCycle, CATEGORIES, PHASES } from '../noyau/assistant.js';
@@ -131,22 +131,22 @@ export function assistant(racine, retour, fini, existant, modele) {
           h('span', h('b', String(nbJours * plan.semaines)), C.cptSeances)),
         h('span.petit', `${jj(plan.debut)} → ${jj(fin)}${!existant && actifs.length ? ' · ' + (plan.remplace ? C.remplacerAide : C.aLaSuiteAide(date(plan.debut, { weekday: 'long', day: 'numeric', month: 'long' }))) : ''}`)),
       ms.length > 0 && h('button.carte-lien', { on: { click: () => panneau(C.modele, fermer => ms.map(m => h('button.ligne', { on: { click: () => { fermer(); depuisModele(m); } } }, h('span.lib', String(lire(m, 'nom', ''))), h('span.val', `${lire(m, 'semaines', '')} sem.`)))) } }, h('b', { style: 'flex:1' }, C.modele), h('span.badge-nombre', String(ms.length)), h('span.fleche', '›')),
-      carteT('var(--orange)', ICO.cible, C.feux, '', h('span.petit', C.feuxAide), editeurCriteres(plan.feux, dessiner)),
-      carteT('var(--ocre)', ICO.jours, C.phases, '', h('span.petit', C.phasesAide),
+      carteT('var(--prog)', ICO.cible, C.feux, '', h('span.petit', C.feuxAide), editeurCriteres(plan.feux, dessiner)),
+      carteT('var(--rubrique)', ICO.jours, C.phases, '', h('span.petit', C.phasesAide),
         // Q30 : pinceau — on choisit une phase dans la légende, puis on touche les semaines.
         h('div.legende-phases', { role: 'group', 'aria-label': C.pinceau }, ...PHASES.map(p => h('button.phase', { class: `${p}${pinceau === p ? ' pinceau' : ''}`, 'aria-pressed': String(pinceau === p), on: { click: () => { pinceau = pinceau === p ? '' : p; dessiner(); } } }, C.phasesNoms[p]))),
         h('div.bande-phases', ...plan.phases.map((p, w) => h('button.phase', { class: p, 'aria-label': `${C.semaineN(w + 1)} : ${C.phasesNoms[p]}`, on: { click: () => { plan.phases[w] = pinceau || PHASES[(PHASES.indexOf(p) + 1) % PHASES.length]; dessiner(); } } }, C.semaineN(w + 1))))),
-      carteT('var(--voie)', ICO.jours, C.jours, C.joursN(nbJours), h('span.petit', C.joursAide),
+      carteT('var(--rubrique)', ICO.jours, C.jours, C.joursN(nbJours), h('span.petit', C.joursAide),
         h('div.jours-assistant', ...C.joursNoms.map((nom, j) => {
           const a = plan.jours[String(j)] ?? '';
           return h('button', { class: a, 'aria-label': `${nom} : ${a ? T.seance.activites[a] : C.repos}`, on: { click: () => { plan.jours[String(j)] = ACTS[(ACTS.indexOf(a) + 1) % ACTS.length]; dessiner(); } } },
             nom.slice(0, 3), h('span.act', a ? T.seance.activites[a] : '—'));
         }))),
-      carteT('var(--maison)', ICO.livres, C.filRouge, '', h('span.petit', C.filRougeAide),
+      carteT('var(--prog)', ICO.livres, C.filRouge, '', h('span.petit', C.filRougeAide),
         h('select.choix-liste', { 'aria-label': C.filRouge, on: { change: (/** @type {Event} */ e) => { plan.filRouge = /** @type {HTMLSelectElement} */ (e.target).value; } } },
           h('option', { value: '', selected: !plan.filRouge }, C.aucunFil), ...CATEGORIES.map(c => h('option', { value: c, selected: c === plan.filRouge }, c))),
         propose && h('span.petit', C.propose(propose.categorie, C.raisons[/** @type {keyof typeof C.raisons} */ (propose.raison)] ?? propose.raison))),
-      carteT('var(--action)', ICO.drapeau, C.seancesTitre, C.seancesN(nbJours * plan.semaines), h('span.petit', C.seancesAide)),
+      carteT('var(--rubrique)', ICO.drapeau, C.seancesTitre, C.seancesN(nbJours * plan.semaines), h('span.petit', C.seancesAide)),
       err
     ].filter(x => x instanceof Node));
   };
@@ -241,8 +241,7 @@ export function carteCycle(racine, c, ici) {
     h('button.btn.moyen', { on: { click: () => { fermer(); enregistrerModele(c, ici); } } }, C.enregistrerModele),
     h('button.btn.danger.moyen', { on: { click: () => { fermer(); panneau(C.supprimer, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, C.supprimerAide),
       h('button.btn.danger', { on: { click: async () => {
-        for (const p of prevuesDuCycle(c)) if (statut(p, seances) !== 'faite') await changer(p, { supprime: true });
-        await changer(c, { supprime: true }); f2(); message(C.supprime); ici();
+        const r = await supprimer([...prevuesDuCycle(c).filter(p => statut(p, seances) !== 'faite'), c]); f2(); ici(); message(C.supprime, { annuler: async () => { await r(); ici(); } });
       } } }, C.supprimer)]); } } }, C.supprimer)]);
   return h('section.carte.carte-cycle', { style: 'gap:10px' },
     h('h2', h('span', String(lire(c, 'titre', ''))), h('button.icone', { 'aria-label': C.options, style: 'width:34px;height:34px', on: { click: options } }, '⋯')),

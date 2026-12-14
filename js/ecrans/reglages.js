@@ -9,7 +9,7 @@ import { lignesJours } from './profil.js';
 import { VERSION } from '../version.js';
 import { changer, proprietaire } from '../session.js';
 import { COMMUNE } from '../noyau/echelles.js';
-import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, ouvrirSauvegarde, ecranResume, integrer, chargerEtat } from './sauvegarde.js';
+import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, chargerEtat } from './sauvegarde.js';
 import { revoirCle, creerCle } from './secours.js';
 import { changerCode, activerFaceId } from './code.js';
 import { message } from './dom.js';

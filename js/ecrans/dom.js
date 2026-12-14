@@ -94,23 +94,36 @@ export function afficher(racine, ...contenu) {
   racine.replaceChildren();
   ajouter(racine, contenu);
   window.scrollTo(0, 0);   // R5 : un écran neuf s'ouvre en haut
+  // retour de Red (14/12) : un écran sur fond nuit le garde jusque sous l'heure et la batterie (H8)
+  const nuit = !!racine.querySelector('.ecran.nuit');
+  document.documentElement.classList.toggle('fond-nuit', nuit);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nuit ? '#261F30' : getComputedStyle(document.documentElement).getPropertyValue('--fond').trim() || '#EDE3D3');
   const titre = racine.querySelector('h1, [data-titre]');
   if (titre instanceof HTMLElement) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); }
 }
 
 /**
- * Petit message en bas de l'écran (3 s ; jamais après un passage en séance).
+ * Petit message en bas de l'écran (3 s ; 5 s avec « Annuler » ; jamais après un passage en séance).
+ * F2 (audit 0.7) : il se replace au-dessus de la barre du bas à chaque changement d'écran,
+ * pour ne jamais couvrir un bouton.
  * @param {string} texte
+ * @param {{annuler?: () => void|Promise<void>}} [o]
  */
-export function message(texte) {
+export function message(texte, o = {}) {
   document.querySelector('.message')?.remove();
-  const m = h('div.message', { role: 'status' }, texte);
-  // B13 : au-dessus de la barre du bas (boutons fixés ou onglets), jamais dessus.
-  const bas = [...document.querySelectorAll('.bas, .onglets, .panneau')].filter(e => e instanceof HTMLElement && e.offsetParent !== null);
-  const haut = Math.min(window.innerHeight, ...bas.map(e => e.getBoundingClientRect().top));
-  m.style.bottom = `${Math.max(16, window.innerHeight - haut + 10)}px`;
+  const m = h('div.message', { role: 'status' }, h('span', texte),
+    o.annuler && h('button.annuler-message', { on: { click: async () => { fin(); await o.annuler?.(); } } }, 'Annuler'));
+  const placer = () => {
+    const bas = [...document.querySelectorAll('.bas, .onglets, .panneau')].filter(e => e instanceof HTMLElement && e.offsetParent !== null && !m.contains(e));
+    const haut = Math.min(window.innerHeight, ...bas.map(e => e.getBoundingClientRect().top));
+    m.style.bottom = `${Math.max(16, window.innerHeight - haut + 10)}px`;
+  };
+  const suivi = new MutationObserver(() => requestAnimationFrame(placer));
+  const fin = () => { suivi.disconnect(); clearTimeout(minuteur); m.remove(); };
   document.body.appendChild(m);
-  setTimeout(() => m.remove(), 3000);
+  placer();
+  suivi.observe(document.body, { childList: true, subtree: true });
+  const minuteur = setTimeout(fin, o.annuler ? 5000 : 3000);
 }
 
 /**
@@ -140,4 +153,17 @@ export function amenerEnHaut(el) {
   const tete = document.querySelector('.ecran > header.entete');
   const h = tete ? tete.getBoundingClientRect().height : 0;
   window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - h - 8));
+}
+
+// F6 (audit 0.7) : un message d'erreur (« Choisis où et combien. ») disparaît dès qu'on
+// corrige quelque chose dans le même écran ou panneau ; il revient seulement si l'on réessaie.
+if (typeof document !== 'undefined') {
+  const effacerErreurs = (/** @type {Event} */ e) => {
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    const zone = t.closest('.panneau, .ecran, section, main');
+    zone?.querySelectorAll('.erreur').forEach(x => { if (x.textContent) x.textContent = ''; });
+  };
+  document.addEventListener('input', effacerErreurs, true);
+  document.addEventListener('click', effacerErreurs, true);
 }

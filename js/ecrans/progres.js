@@ -10,7 +10,7 @@ import { monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { hm, lundi, JOUR, duree } from '../noyau/calculs.js';
 import { INCLINAISONS } from '../noyau/echelles.js';
-import { versSuivant, semaines, statsSemaines, douleursParZone, bilanPeriode, parCote, parInclinaison, causes, annee, depuisLeDebut, ACTIVITES, SEMAINES_PROGRES } from '../noyau/progres.js';
+import { versSuivant, semaines, statsSemaines, douleursParZone, bilanPeriode, parCote, parInclinaison, causes, annee, ACTIVITES } from '../noyau/progres.js';
 import { seancePassee } from './journal.js';
 import { objectifActif, jalonsDe, ecranObjectif, editeurObjectif } from './objectif.js';
 import { etatJalons, avancementCritere } from '../noyau/plan.js';
@@ -44,24 +44,7 @@ const majuscule = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.sli
 const ecart = (n, p, f = String) => n === p ? '=' : (n > p ? '+' : '−') + f(Math.abs(n - p));
 const lib = (/** @type {Record<string, string>} */ d, /** @type {string} */ k) => d[k] ?? k;
 
-/** Barres empilées des 8 semaines. @param {ReturnType<typeof semaines>} ss @param {number} hauteur @param {(l: number) => void} [toucher] */
-function barresSemaines(ss, hauteur, toucher) {
-  const max = Math.max(1, ...ss.map(s => s.total));
-  const cols = ss.map((s, i) => {
-    const pile = h('span.pile', { style: `height:${hauteur}px` }, ...ACTIVITES.filter(a => s.par[a] > 0).map(a => h('span', { class: a, style: `height:${Math.max(6, s.par[a] / max * (hauteur - 4))}px` })));
-    const etiquette = i === ss.length - 1 ? 'cette' : date(s.lundi, { day: 'numeric', month: 'numeric' });
-    const contenu = [pile, h('span.etiquette-sem', { class: i === ss.length - 1 ? 'en-cours' : '' }, etiquette)];
-    return toucher ? h('button.col-sem', { 'aria-label': `${G.semaineDu(date(s.lundi, { day: 'numeric', month: 'long' }))} : ${s.nb} · ${hm(s.total)}`, on: { click: () => toucher(s.lundi) } }, ...contenu)
-      : h('span.col-sem', ...contenu);
-  });
-  return h('div.barres-sem', { role: toucher ? undefined : 'img', 'aria-label': toucher ? undefined : G.huit }, ...cols);
-}
-
 const legende = () => h('div.legende', ...ACTIVITES.map(a => h('span', h('span.carre', { class: a }), T.seance.activites[a])));
-
-/** @param {string} titre @param {string} droite @param {(HTMLElement|false|null|undefined)[]} corps @param {() => void} ouvrir @param {string} [teinte] */
-const carte = (titre, droite, corps, ouvrir, teinte = '') => h('button.carte.carte-bouton', { class: teinte ? `teinte ${teinte}` : '', on: { click: ouvrir } },
-  h('h2', titre, h('span.petit', droite)), ...corps, h('span.voir', G.voirDetail));
 
 /**
  * Onglet Évolution (Q44, Q81 à Q83) : carte ocre de l'objectif (avec « Pour avancer »),
@@ -100,7 +83,7 @@ export function ongletProgres(racine, nav) {
           onclick: () => { if (premier) etat.disc = premier.d; detailNiveau(racine, ici); } }),
         grandeTuile({ teinte: 'var(--t-semaine)', ico: ICO_SEM, titre: G.semaineCourt, nom: 'semaine', grand: G.nSeances(cette.nb),
           sous: `${hm(cette.total)}${st.moyenneNb !== null ? ' · ' + G.moyenneCourt(String(Math.round(st.moyenneNb * 10) / 10).replace('.', ',')) : ''}`, onclick: () => detailSemaines(racine, nav) }),
-        grandeTuile({ teinte: 'var(--t-corps)', ico: ICO_CORPS, titre: G.corpsCourt, nom: 'corps', grand: zones.length ? G.nDouleurs(zones.length) : G.rienASignaler,
+        grandeTuile({ teinte: zones.length ? 'var(--douleur)' : 'var(--t-corps)', ico: ICO_CORPS, titre: G.corpsCourt, nom: 'corps', grand: zones.length ? G.nDouleurs(zones.length) : G.rienASignaler,
           sous: zones.length ? `${zones.slice(0, 2).map(z => nomZone(z.zone, z.cote).toLowerCase()).join(', ')}, ${G.cetteSemaineCourt}` : '', onclick: () => detailCorps(racine, ici) }),
         grandeTuile({ teinte: 'var(--t-histo)', ico: ICO_HISTO, titre: G.historique, nom: 'historique', grand: `${majuscule(date(debutMois.getTime(), { month: 'long' }))} · ${m.seances}`,
           sous: G.parRapport(ecart(m.seances, mp.seances), date(avant.getTime(), { month: 'long' })), onclick: () => { etat.annee = new Date().getFullYear(); etat.moisChoisi = debutMois.getTime(); historique(racine, ici); } })))
@@ -135,7 +118,7 @@ function carteObjectifEvolution(racine, retour) {
     etats.length > 0 && h('div.frise-drapeaux', ...etats.map(e => h('span.pas', { class: e.atteint ? 'atteint' : e.enCours ? 'en-cours' : '' },
       h('span.rond', e.atteint ? '✓' : ''), h('span.nom', drapeau(), String(lire(e.jalon, 'titre', '')).slice(0, 10))))),
     i >= 0 && h('span', { style: 'font-size:13px' }, G.jalonN(i + 1, etats.length), h('b', String(lire(etats[i].jalon, 'titre', '')))),
-    manquants.length > 0 && h('span.pour-avancer', h('b', G.pourAvancer), manquants.map(x => G.encore(x.a.requis - x.a.blocs, T.objectif.critere(x.c.cote, x.c.blocs, x.c.discipline, '').replace(/^\d+\s*/, ''))).join(' · ')));
+    manquants.length > 0 && h('span.pour-avancer', h('b', G.pourAvancer), manquants.map(x => G.encore(x.a.requis - x.a.blocs, String(x.c.cote), String(x.c.discipline ?? 'bloc'))).join(' · ')));
 }
 
 /**
@@ -163,8 +146,6 @@ const ecran = (titre, retour, ...contenu) => h('section.ecran',
 const segDisc = (f) => h('div.segments', { role: 'group', 'aria-label': T.seance.activite },
   ...(/** @type {const} */ (['bloc', 'voie'])).map(d => h('button', { 'aria-pressed': String(etat.disc === d), on: { click: () => { etat.disc = d; f(); } } }, T.seance.activites[d])));
 
-/** @param {string} titre @param {...(HTMLElement|false|null|undefined)} corps */
-const groupe = (titre, ...corps) => h('div.groupe', h('span.titre', titre), ...corps);
 /** @param {string} lib @param {string} val @param {string} [aide] */
 const ligne = (lib, val, aide) => h('div.ligne', h('span.lib', lib, aide && h('span.petit', aide)), h('span.val', val));
 
@@ -202,7 +183,7 @@ function cartePliable(cle, t, ico, titre, resume, corps, ici) {
   const ouvert = etat.ouverts.has(cle);
   const basculer = () => { if (ouvert) etat.ouverts.delete(cle); else etat.ouverts.add(cle); etat.defiler = ouvert ? '' : cle; ici(); };
   return h('section.carte-t.pliable', { style: `--t:${t}`, 'data-cle': cle },
-    h('button.tete-t', { 'aria-expanded': String(ouvert), on: { click: basculer } }, h('span.rond', picto(ico, { taille: 17 })), h('b', titre), h('span.droite', ouvert ? '▴' : '▾')),
+    h('button.tete-t', { 'aria-expanded': String(ouvert), on: { click: basculer } }, h('span.rond', picto(ico, { taille: 17 })), h('b', titre), h('span.droite', ouvert ? '▾' : '▸')),
     !ouvert && resume && h('span.petit.resume-pli', resume),
     ouvert && h('div.corps-t', ...corps()));
 }
@@ -320,7 +301,7 @@ export function detailSemaines(racine, nav) {
     carteT('var(--t-semaine)', ICO_HISTO, G.repartition, '',
       tot ? h('div.repartition', ...totalPer.filter(x => x.t).map(x => h('span', { class: x.a, style: `flex:${x.t}` }))) : h('span.petit', G.rienPeriode),
       tot > 0 && h('span.petit', totalPer.filter(x => x.t).map(x => `${T.seance.activites[x.a].toLowerCase()} ${Math.round(x.t / tot * 100)} %`).join(' · '))),
-    carteT('var(--ocre)', ICO_NIV, G.charge, G.chargeDroite,
+    carteT('var(--rubrique)', ICO_NIV, G.charge, G.chargeDroite,
       courbe(charge, 'var(--ocre-f)', ss.map((s, i) => ss.length > 12 ? '' : i === ss.length - 1 ? 'cette' : date(s.lundi, { day: 'numeric', month: 'numeric' }))),
       h('span.petit', [moyAvant(charge.length - 1) !== null ? G.chargeMoyenne(charge[charge.length - 1], Math.round(/** @type {number} */ (moyAvant(charge.length - 1)))) : '', sansEffort ? G.sansEffort(sansEffort) : ''].filter(Boolean).join(' · ')))));
 }
@@ -370,9 +351,9 @@ export function historique(racine, retour) {
   const anneeEnCours = maintenant.getFullYear();
   const moisEnCours = new Date(anneeEnCours, maintenant.getMonth(), 1).getTime();
   const fleches = h('div', { style: 'display:flex;align-items:center;justify-content:space-between' },
-    h('button.btn.petit-btn', { 'aria-label': G.anneePrecedente, on: { click: () => { etat.annee--; etat.moisChoisi = 0; ici(); } } }, '‹'),
+    h('button.btn.petit-btn.fleche-nav', { 'aria-label': G.anneePrecedente, on: { click: () => { etat.annee--; etat.moisChoisi = 0; ici(); } } }, '‹'),
     h('b', { style: 'font:800 22px/1.1 var(--chiffres)' }, String(etat.annee)),
-    h('button.btn.petit-btn', { 'aria-label': G.anneeSuivante, disabled: etat.annee >= anneeEnCours, on: { click: () => { etat.annee++; etat.moisChoisi = 0; ici(); } } }, '›'));
+    h('button.btn.petit-btn.fleche-nav', { 'aria-label': G.anneeSuivante, disabled: etat.annee >= anneeEnCours, on: { click: () => { etat.annee++; etat.moisChoisi = 0; ici(); } } }, '›'));
 
   const an = annee(etat.annee, d, seances, passages, coffre.trouver);
   const fins = seances.filter(s => lire(s, 'fin', 0));
@@ -417,14 +398,15 @@ export function historique(racine, retour) {
   afficher(racine, ecran(G.historique, retour,
     fleches,
     carteT('var(--t-histo)', ICO_HISTO, G.calendrierAnnee, G.nJours(new Set(moisL.flatMap(x => x.ss).map(s => new Date(Number(lire(s, 'debut', 0))).toDateString())).size),
-      h('div.cal-annee.touchable', ...moisL.map(x => h('div.mois-annee', { class: [x.d0 === moisEnCours ? 'en-cours' : '', x.d0 === etat.moisChoisi ? 'choisi' : ''].join(' ') },
-        h('button.nom-mois', { 'aria-pressed': String(x.d0 === etat.moisChoisi), on: { click: () => choisir(x.d0) } }, majuscule(date(x.d0, { month: 'short' }))),
-        h('span.cases', ...Array.from({ length: 31 }, (_, j) => {
+      // E1 (0.6.5) : toute la ligne du mois est la cible ; les séances du mois s'ouvrent dans la liste en dessous.
+      h('div.cal-annee.touchable', ...moisL.map(x => h('button.mois-annee', { class: [x.d0 === moisEnCours ? 'en-cours' : '', x.d0 === etat.moisChoisi ? 'choisi' : ''].join(' '),
+        'aria-pressed': String(x.d0 === etat.moisChoisi), 'aria-label': `${majuscule(date(x.d0, { month: 'long', year: 'numeric' }))} : ${G.nSeances(x.ss.length)}`, on: { click: () => choisir(x.d0) } },
+        h('span.nom-mois', majuscule(date(x.d0, { month: 'short' }))),
+        h('span.cases', { 'aria-hidden': 'true' }, ...Array.from({ length: 31 }, (_, j) => {
           const s = j < x.nb ? x.ss.find(y => new Date(Number(lire(y, 'debut', 0))).getDate() === j + 1) : undefined;
-          return s ? h('button', { class: String(lire(s, 'activite', '')), 'aria-label': date(Number(lire(s, 'debut', 0)), { weekday: 'long', day: 'numeric', month: 'long' }), on: { click: () => ouvrir(s.id) } })
-            : h('span', { class: j >= x.nb ? 'hors' : '' });
+          return h('span', { class: s ? String(lire(s, 'activite', '')) : (j >= x.nb ? 'hors' : '') });
         })),
-        h('button.fleche-mois', { 'aria-label': majuscule(date(x.d0, { month: 'long' })), on: { click: () => choisir(x.d0) } }, '›')))),
+        h('span.fleche-mois', { 'aria-hidden': 'true' }, '›')))),
       h('span.petit', G.toucheMois)),
     ...detail,
     carteT('var(--t-histo)', ICO_NIV, G.parMoisCourt, '',

@@ -8,7 +8,7 @@
 import { h, afficher, panneau, picto, PICTOS, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet, seanceEnCours, proprietaire } from '../session.js';
+import { ajouter, changer, monCarnet, seanceEnCours, proprietaire, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { duree, hm, lundi, JOUR } from '../noyau/calculs.js';
 import { statut, etapesDe, duJour, avancementCritere, etatJalons } from '../noyau/plan.js';
@@ -66,8 +66,6 @@ export function numeroSemaine(t) {
 /** Les blocs du carnet, du plus ancien au plus récent. */
 export const blocsTries = () => cycles().sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0)));
 const finDe = (/** @type {Element} */ c) => lundi(Number(lire(c, 'debut', 0))) + Number(lire(c, 'semaines', 0)) * 7 * JOUR;
-/** Numéro d'un bloc (1, 2…). @param {Element} c */
-export const numeroBloc = (c) => blocsTries().findIndex(x => x.id === c.id) + 1;
 
 /**
  * Le bloc d'une semaine, sa semaine et sa phase.
@@ -106,7 +104,7 @@ const bandePhase = (/** @type {string} */ p) => p ? h('span.phase', { class: p }
 function ligneSeance(o) {
   return h('button.ligne-seance', { class: o.etat, on: { click: o.ouvrir } },
     h('span.rond-act', { class: `${o.act} ${o.etat}` }),
-    h('span.corps', h('span.titre-ligne', pilule(o.act), h('b', o.titre)), h('span.petit', o.sous)),
+    h('span.corps', h('span.titre-ligne', pilule(o.act), o.titre !== nomAct(o.act) && h('b', o.titre)), h('span.petit', o.sous)),
     h('span.fleche', '›'));
 }
 
@@ -278,10 +276,11 @@ export function ongletProgramme(racine, nav) {
     const ouvert = !etat.groupes.has(`ferme-${cle}`);
     const ls = lundisDe(bc);
     corps.push(carteDuBloc(racine, bc, ici, toutes, { genre: 'encours', ouvert, basculer: () => { if (ouvert) etat.groupes.add(`ferme-${cle}`); else etat.groupes.delete(`ferme-${cle}`); ici(); } }));
-    if (ouvert) corps.push(h('div.fil-du-bloc',
-      groupe('passees', [...hbPasses, ...ls.filter(l => l < actuelle)].sort((x, y) => x - y), G.semainesPassees(hbPasses.length + ls.filter(l => l < actuelle).length), 'passee'),
+    // Retour de Red (14/12) : replier le bloc ne cache jamais la semaine en cours (Q55)
+    corps.push(h('div.fil-du-bloc',
+      ouvert && groupe('passees', [...hbPasses, ...ls.filter(l => l < actuelle)].sort((x, y) => x - y), G.semainesPassees(hbPasses.length + ls.filter(l => l < actuelle).length), 'passee'),
       semaine(actuelle),
-      groupe('avenir', ls.filter(l => l > actuelle), G.semainesAVenir(ls.filter(l => l > actuelle).length), 'future')));
+      ouvert && groupe('avenir', ls.filter(l => l > actuelle), G.semainesAVenir(ls.filter(l => l > actuelle).length), 'future')));
   } else {
     corps.push(h('div.fil-du-bloc',
       groupe('passees', hbPasses, G.semainesPassees(hbPasses.length), 'passee'),
@@ -315,18 +314,25 @@ function carteAujourdhui(racine, nav, d) {
   // la séance du jour, en une ligne
   /** @type {{act: string, titre: string}|null} */
   let seanceDuJour = null;
+  // séances déjà faites aujourd'hui (retour de Red : « Repos » s'affichait après 3 séances)
+  const minuit = new Date().setHours(0, 0, 0, 0);
+  const faitesAuj = d.faites.filter(x => Number(lire(x, 'debut', 0)) >= minuit).sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0)));
   /** @type {HTMLElement} */
   let ligneDuJour;
   if (enCours) {
     seanceDuJour = { act: String(lire(enCours, 'activite', 'bloc')), titre: G.enCours(hm(duree(enCours))) };
-    ligneDuJour = h('button.ligne-du-jour', { on: { click: () => nav.ouvrirSeance(enCours.id) } }, h('span.rond-act', { class: `${seanceDuJour.act} fait` }), pilule(seanceDuJour.act), h('b', { style: 'flex:1' }, seanceDuJour.titre), h('span.fleche', '›'));
+    ligneDuJour = h('button.ligne-du-jour', { on: { click: () => nav.ouvrirSeance(enCours.id) } }, h('span.rond-act', { class: `${seanceDuJour.act} fait` }), pilule(seanceDuJour.act), h('b', { style: 'flex:1' }, seanceDuJour.titre !== nomAct(seanceDuJour.act) ? seanceDuJour.titre : ''), h('span.fleche', '›'));
   } else if (p) {
     const act = String(lire(p, 'activite', 'bloc'));
     seanceDuJour = { act, titre: String(lire(p, 'titre', '')) || nomAct(act) };
     const salle = coffre.trouver(String(lire(p, 'salle', '')));
     ligneDuJour = h('div', { style: 'display:flex;flex-direction:column;gap:4px' },
-      h('button.ligne-du-jour', { on: { click: () => fichePrevue(racine, p.id, ici) } }, h('span.rond-act', { class: `${act} prevu` }), pilule(act), h('b', { style: 'flex:1' }, seanceDuJour.titre), h('span.fleche', '›')),
+      h('button.ligne-du-jour', { on: { click: () => fichePrevue(racine, p.id, ici) } }, h('span.rond-act', { class: `${act} prevu` }), pilule(act), h('b', { style: 'flex:1' }, seanceDuJour.titre !== nomAct(act) ? seanceDuJour.titre : ''), h('span.fleche', '›')),
       h('span.petit', [salle ? String(lire(salle, 'nom', '')) : '', G.pourCommencer, ensuite ? G.ensuite(jourCourt(Number(lire(ensuite, 'jour', 0))), nomAct(String(lire(ensuite, 'activite', ''))).toLowerCase()) : ''].filter(Boolean).join(' · ')));
+  } else if (faitesAuj.length) {
+    const act = String(lire(faitesAuj[faitesAuj.length - 1], 'activite', 'bloc'));
+    seanceDuJour = { act, titre: G.faitesAujourdhui(faitesAuj.length) };
+    ligneDuJour = h('span', { style: 'font-size:15px' }, h('b', G.faitesAujourdhui(faitesAuj.length)), ensuite ? ` · ${G.prochaine(jourCourt(Number(lire(ensuite, 'jour', 0))), nomAct(String(lire(ensuite, 'activite', ''))).toLowerCase())}` : '');
   } else {
     ligneDuJour = h('span', { style: 'font-size:15px' }, h('b', G.repos), ensuite ? ` · ${G.prochaine(jourCourt(Number(lire(ensuite, 'jour', 0))), nomAct(String(lire(ensuite, 'activite', ''))).toLowerCase())}` : '');
   }
@@ -347,13 +353,14 @@ function carteAujourdhui(racine, nav, d) {
 
   const titre = G.aujourdhuiDu(date(Date.now(), { weekday: 'short', day: 'numeric', month: 'short' }));
   if (!etat.aujOuvert) return h('button.carte-aujourdhui.repliee', { 'aria-expanded': 'false', on: { click: () => { etat.aujOuvert = true; ici(); } } },
-    h('b', G.aujourdhui), h('span.corps', seanceDuJour ? [' · ', pilule(seanceDuJour.act), ' ', seanceDuJour.titre] : ` · ${G.repos}`),
-    rappels.length > 0 && h('span.badge-rappels', G.rappels(rappels.length)), h('span.fleche', '▾'));
+    h('b', G.aujourdhui), // V4 (0.6.5) : le titre seulement s'il dit autre chose que l'activité
+    h('span.corps', seanceDuJour ? [' · ', pilule(seanceDuJour.act), seanceDuJour.titre !== nomAct(seanceDuJour.act) ? ` ${seanceDuJour.titre}` : ''] : ` · ${G.repos}`),
+    rappels.length > 0 && h('span.badge-rappels', G.rappels(rappels.length)), h('span.fleche', '▸'));
   return h('section.carte-aujourdhui',
-    h('button.ligne-titre', { 'aria-expanded': 'true', on: { click: () => { etat.aujOuvert = false; ici(); } } }, h('b', { style: 'flex:1' }, titre), h('span.fleche', '▴')),
+    h('button.ligne-titre', { 'aria-expanded': 'true', on: { click: () => { etat.aujOuvert = false; ici(); } } }, h('b', { style: 'flex:1' }, titre), h('span.fleche', '▾')),
     ligneDuJour,
     rappels.length > 0 && h('button.ligne-rappels', { 'aria-expanded': String(etat.rappelsOuverts), on: { click: () => { etat.rappelsOuverts = !etat.rappelsOuverts; ici(); } } },
-      h('b', { style: 'flex:1' }, G.rappels(rappels.length)), h('span.fleche', etat.rappelsOuverts ? '▴' : '▾')),
+      h('b', { style: 'flex:1' }, G.rappels(rappels.length)), h('span.fleche', etat.rappelsOuverts ? '▾' : '▸')),
     etat.rappelsOuverts && h('div.rappels-liste', ...rappels));
 }
 
@@ -518,9 +525,13 @@ function vueMois(racine, ici, d) {
           } },
           h('b', String(t.getDate())),
           jal && h('span.drapeau-jalon', { 'aria-label': jal.titre }, picto('M5 21V4h11l-2 4 2 4H5', { taille: 11, plein: true, trait: 1.5 })),
-          h('span.points-jour', ...f.map(s => h('span', { class: `${String(lire(s, 'activite', ''))} fait` })), ...p.map(x => h('span', { class: `${String(lire(x, 'activite', ''))} ${statut(x, d.toutes) === 'sautee' ? 'saute' : 'prevu'}` }))));
+          (() => {
+            const pts = [...f.map(s => `${String(lire(s, 'activite', ''))} fait`), ...p.map(x => `${String(lire(x, 'activite', ''))} ${statut(x, d.toutes) === 'sautee' ? 'saute' : 'prevu'}`)];
+            // retour de Red (14/12) : au-delà de 3, les points débordaient sur les jours voisins
+            return h('span.points-jour', ...pts.slice(0, pts.length > 3 ? 2 : 3).map(c => h('span', { class: c })), pts.length > 3 && h('b.points-plus', `+${pts.length - 2}`));
+          })());
       }),
-      h('span.faites-prevues', nbPrevues || nbFaites ? `${nbFaites}/${Math.max(nbPrevues, nbFaites)}` : '')));
+      h('span.faites-prevues', nbPrevues ? `${nbFaites}/${nbPrevues}` : nbFaites ? String(nbFaites) : '')));
   }
   const L = G.legende;
   const legende = h('div.legende-mois',
@@ -567,7 +578,7 @@ export function fichePrevue(racine, id, retour) {
   const options = () => panneau(G.prevue, fermer => [h('div.lignes',
     h('button.ligne', { on: { click: () => { fermer(); editeurPrevue(racine, ici, p, sid => seancePassee(racine, sid, ici)); } } }, h('span.lib', G.modifier), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); deplacer(p, ici); } } }, h('span.lib', G.deplacer, h('span.petit', G.deplacerAide)), h('span.val', '›')),
-    h('button.ligne', { on: { click: async () => { fermer(); await changer(p, { supprime: true }); message(T.plan.supprimee); retour(); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, G.supprimer)))]);
+    h('button.ligne', { on: { click: async () => { fermer(); const r = await supprimer([p]); retour(); message(T.plan.supprimee, { annuler: async () => { await r(); retour(); } }); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, G.supprimer)))]);
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', G.prevue), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
@@ -635,8 +646,7 @@ export function ficheDuBloc(racine, id, retour) {
     } } }, h('span.lib', G.terminerMaintenant, h('span.petit', G.terminerAide)), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(C.supprimer, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, C.supprimerAide),
       h('button.btn.danger', { on: { click: async () => {
-        for (const p of pr) if (statut(p, toutes) !== 'faite') await changer(p, { supprime: true });
-        await changer(c, { supprime: true }); f2(); message(C.supprime); retour();
+        const r = await supprimer([...pr.filter(p => statut(p, toutes) !== 'faite'), c]); f2(); retour(); message(C.supprime, { annuler: async () => { await r(); retour(); } });
       } } }, C.supprimer)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, C.supprimer)))]);
   const parSem = Array.from({ length: e.semaines }, (_, k) => {
     const l = lundi(debut) + k * 7 * JOUR;
@@ -650,17 +660,17 @@ export function ficheDuBloc(racine, id, retour) {
         h('b.titre-ocre', { style: 'font-size:22px' }, nomBloc(c, genreBloc(c))),
         h('span.petit', `${date(debut, { day: 'numeric', month: 'short' })} → ${date(finDe(c) - JOUR, { day: 'numeric', month: 'short' })} · S${e.semaine + 1}/${e.semaines} · ${e.avant ? G.aVenirBloc : e.fini ? G.fini : G.enCoursBloc}`),
         h('span', { style: 'display:flex;align-items:center;gap:8px' }, h('span.jauge-blanche', { style: 'flex:1' }, h('span', { style: `width:${e.total ? Math.round(e.faites / e.total * 100) : 0}%` })), h('b', { style: 'font-size:13px' }, G.seancesSur(e.faites, e.total)))),
-      carteT('var(--ok)', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', G.objectifBloc, feux.length ? G.feuxVerts(av.filter(a => a.atteint).length, feux.length) : '',
+      carteT('var(--prog)', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', G.objectifBloc, feux.length ? G.feuxVerts(av.filter(a => a.atteint).length, feux.length) : '',
         o && h('span.petit', G.rappelObjectif(String(lire(o, 'titre', '')), jalon ? String(lire(jalon.jalon, 'titre', '')) : '')),
         ...(feux.length ? feux.map((f, i) => h('div.feu', h('span.rond', { class: av[i].atteint ? 'ok' : '' }), h('span', { style: 'flex:1;font-size:14px' }, T.objectif.critere(f.cote, f.blocs, f.discipline, '')), h('b', { style: 'font-size:13px' }, av[i].atteint ? '✓' : T.objectif.avance(av[i].blocs, av[i].requis))))
           : [h('span.petit', G.aucunFeu)])),
-      carteT('var(--ocre)', PICTOS.seances, G.phases, `${e.semaines} sem.`,
+      carteT('var(--rubrique)', PICTOS.seances, G.phases, `${e.semaines} sem.`,
         h('div.bande-phases', ...e.phases.map((p, w) => h('span.phase', { class: `${p}${!e.avant && !e.fini && w === e.semaine ? ' en-cours' : ''}`, 'aria-label': `S${w + 1} : ${phaseNom(p)}` }, `S${w + 1}`)))),
-      carteT('var(--voie)', 'M4 5h16v15H4zM4 10h16M8 14h2M12 14h2M16 14h2', G.jours, G.semaineType,
+      carteT('var(--rubrique)', 'M4 5h16v15H4zM4 10h16M8 14h2M12 14h2M16 14h2', G.jours, G.semaineType,
         h('div.jours-bloc', ...C.joursNoms.map((nom, j) => jours[String(j)] ? h('span.jour-bloc', h('span.petit', nom.slice(0, 3)), pilule(jours[String(j)])) : null))),
-      carteT('var(--bloc)', 'M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z', G.filRouge, String(lire(c, 'filRouge', '')),
+      carteT('var(--prog)', 'M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z', G.filRouge, String(lire(c, 'filRouge', '')),
         h('span', { style: 'font-size:14px' }, String(lire(c, 'filRouge', '')) || G.aucunFil)),
-      carteT('var(--t-semaine)', 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M10 2h4', G.seancesTitre, G.seancesSur(e.faites, e.total),
+      carteT('var(--rubrique)', 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M10 2h4', G.seancesTitre, G.seancesSur(e.faites, e.total),
         h('span', { style: 'font-size:14px;line-height:1.5' }, parSem.join(' · '))))));
 }
 
@@ -674,7 +684,7 @@ export function ecranModeles(racine, retour) {
       const c = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', value: String(lire(m, 'nom', '')), maxlength: 60 }));
       return [h('label.champ', T.cycle.nomModele, c), h('button.btn.principal', { on: { click: async () => { await changer(m, { nom: c.value.trim() || String(lire(m, 'nom', '')) }); f2(); ici(); } } }, T.enregistrer)];
     }); } } }, h('span.lib', G.renommer), h('span.val', '›')),
-    h('button.ligne', { on: { click: async () => { fermer(); await changer(m, { supprime: true }); message(G.modeleSupprime); ici(); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, G.supprimerModele)))]);
+    h('button.ligne', { on: { click: async () => { fermer(); const r = await supprimer([m]); ici(); message(G.modeleSupprime, { annuler: async () => { await r(); ici(); } }); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, G.supprimerModele)))]);
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', G.modeles)),
     h('div.contenu',

@@ -9,7 +9,7 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { resume, hm } from '../noyau/calculs.js';
-import { resumePlan } from './programme.js';
+import { planCourt } from './programme.js';
 import { passagesDe, ecranSeance, panneauDouleur } from './seance.js';
 import { nomDuBloc, court } from './tuile.js';
 import { teinte } from '../noyau/echelles.js';
@@ -80,13 +80,14 @@ export function ecranBilan(racine, id, retour) {
     const choix = ok ? T.seance.ressentis : B.causes;
     const cible = ok ? etat.ressentis : etat.causes;
     const groupe = h('div.rangee', { role: 'group', 'aria-label': ok ? B.aisance : B.cause, style: 'gap:6px' });
-    groupe.append(...Object.entries(choix).map(([k, lib]) => h('button.boite', { 'aria-pressed': 'false', style: 'flex:none;padding:0 10px;min-height:32px;font-size:13px',
+    groupe.append(...Object.entries(choix).map(([k, lib]) => h('button.boite', { 'aria-pressed': 'false', style: 'flex:none;padding:0 12px;min-height:40px;font-size:13px',
       on: { click: (/** @type {Event} */ e) => { cible[p.id] = cible[p.id] === k ? '' : k; groupe.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget && cible[p.id] === k))); } } }, lib)));
     return h('div', { style: 'padding:10px 14px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:8px' },
       h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:14px' },
+        // V9 (0.6.5) : le résultat en petit rond devant, comme dans le fil
+        h('span.marque-ligne', { class: ok ? 'ok' : 'echec', 'aria-hidden': 'true' }, ok ? '✓' : '✗'),
         h('span.mini', { style: `background:${c.fond};color:${c.encre}` }, court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', '')))),
-        h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', '')))),
-        h('span.marque-ligne', { class: ok ? 'ok' : 'echec' }, ok ? '✓' : '✗')),
+        h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', ''))))),
       groupe);
   };
 
@@ -142,7 +143,7 @@ export function ecranBilan(racine, id, retour) {
   const debut = Number(lire(seance, 'debut', 0)), finT = Number(lire(seance, 'fin', 0));
   const douleurs = coffre.liste('douleur').filter(d => lire(d, 'seance') === id);
   const reprendre = async () => { await changer(seance, { fin: 0, bilanFait: false }); ecranSeance(racine, id, { retour, bilan: (/** @type {string} */ i) => ecranBilan(racine, i, retour) }); };
-  const plan = resumePlan(seance);
+  const plan = planCourt(seance);
   const chiffre = (/** @type {string} */ v, /** @type {string} */ l) => h('span.chiffre-act', h('b', v), h('span', l));
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: () => enregistrer(Boolean(lire(seance, 'bilanFait', false))) } }, '‹'),
@@ -159,7 +160,7 @@ export function ecranBilan(racine, id, retour) {
           chiffre(hm(r.duree), B.duree),
           (act === 'bloc' || act === 'voie') && chiffre(`${r.ok}/${r.passages}`, B.reussisEssayes),
           r.meilleure && chiffre(r.meilleure.eq, B.meilleureCourt),
-          plan && chiffre(String(plan).replace(/^\D*/, '').split(' ').slice(0, 3).join(' '), B.plan))),
+          plan && chiffre(plan, B.plan))),
       lire(seance, 'finAuto', false) && h('div.rappel', { style: 'padding:10px 12px' }, h('span', B.finAuto)),
       // Q78 : effort et forme dans une seule carte
       h('section.carte', h('h2', B.commentCetait, h('span.petit', B.facultatif)),

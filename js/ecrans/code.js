@@ -16,13 +16,14 @@ const K = T.code;
  */
 function ecranPave(racine, retour, o) {
   const p = pave(o);
-  afficher(racine, h('section.ecran',
+  // V8 (0.6.5) : le code se choisit sur fond nuit, comme l'ouverture et le verrou
+  afficher(racine, h('section.ecran.nuit',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', o.titre)),
     h('div.contenu', { style: 'align-items:center;padding-top:24px' }, p.el)));
   p.el.focus();
 }
 
-const attente = (/** @type {HTMLElement} */ racine) => afficher(racine, h('section.ecran', h('div.verrou', h('p.aide', { role: 'status' }, T.attente))));
+const attente = (/** @type {HTMLElement} */ racine) => afficher(racine, h('section.ecran.nuit', h('div.verrou', h('p.aide', { role: 'status' }, T.attente))));
 
 /**
  * Changer le code : code actuel, nouveau code, confirmation.

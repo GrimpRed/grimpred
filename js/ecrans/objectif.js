@@ -7,7 +7,7 @@ import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import { drapeau } from './tuiles.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet } from '../session.js';
+import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { COMMUNE, INCLINAISONS } from '../noyau/echelles.js';
 import { etatJalons, avancementCritere, joursRestants } from '../noyau/plan.js';
@@ -41,43 +41,6 @@ async function cocher(etats) {
   }
 }
 
-/** Frise des jalons. @param {ReturnType<typeof etatJalons>} etats */
-const frise = (etats) => h('div.frise-jalons', { role: 'list', 'aria-label': O.jalons },
-  ...etats.map((e, i) => h('span.pas-jalon', { role: 'listitem', class: e.atteint ? 'atteint' : e.enCours ? 'en-cours' : '', 'aria-label': `${O.jalonN(i + 1, etats.length)} : ${String(lire(e.jalon, 'titre', ''))}, ${e.atteint ? O.atteint : e.enCours ? O.enCours : O.avenir}` },
-    e.atteint ? '✓' : String(i + 1))));
-
-/** Avancement d'un jalon : une jauge par critère. @param {ReturnType<typeof etatJalons>[number]} e */
-const jauges = (e) => e.criteres.map((c, k) => {
-  const a = e.avancement[k];
-  return h('div', { style: 'display:flex;flex-direction:column;gap:4px' },
-    h('div', { style: 'display:flex;justify-content:space-between;gap:8px;font-size:14px' }, h('span', texteCritere(c)), h('b', O.avance(a.blocs, a.requis))),
-    h('span.jauge', h('span', { class: 'objectif', style: `width:${Math.min(100, Math.round(a.blocs / Math.max(1, a.requis) * 100))}%` })),
-    c.reussite ? h('span.petit', O.taux(a.taux, c.reussite)) : null);
-});
-
-/**
- * Carte « Grand objectif » en tête de Progrès.
- * @param {HTMLElement} racine @param {() => void} retour
- */
-export function carteObjectif(racine, retour) {
-  const o = objectifActif();
-  if (!o) return h('button.carte-lien.vide-lien', { on: { click: () => editeurObjectif(racine, retour) } },
-    h('span.corps', h('b', O.fixer), h('span.petit', O.fixerAide)), h('span.fleche', '+'));
-  const etats = etatJalons(jalonsDe(o), mesPassages(), coffre.trouver);
-  void cocher(etats);
-  const enCours = etats.find(e => e.enCours);
-  const ech = Number(lire(o, 'echeance', 0));
-  return h('button.carte.carte-bouton.carte-objectif', { on: { click: () => ecranObjectif(racine, retour) } },
-    h('h2', O.titre, h('span.petit', ech ? `${O.dIci(date(ech, { day: 'numeric', month: 'short', year: 'numeric' }))} · ${O.jours(joursRestants(ech))}` : '')),
-    h('b', { style: 'font-size:18px' }, String(lire(o, 'titre', ''))),
-    etats.length > 0 && frise(etats),
-    enCours ? h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
-      h('span.petit', { style: 'font-weight:700' }, `${O.jalonN(etats.indexOf(enCours) + 1, etats.length)} · ${String(lire(enCours.jalon, 'titre', ''))}${lire(enCours.jalon, 'date', 0) ? ' · ' + date(Number(lire(enCours.jalon, 'date', 0)), { day: 'numeric', month: 'short' }) : ''}`),
-      ...jauges(enCours))
-      : etats.length > 0 ? h('span.petit', O.tousAtteints) : null,
-    h('span.voir', T.progres.voirDetail));
-}
-
 /**
  * Mon objectif (Q102 à Q104) : carte ocre (titre, échéance, temps restant, critères
  * avec état), jalons en ligne du temps (drapeau, date, critères, « Bloc n »),
@@ -104,7 +67,7 @@ export function ecranObjectif(racine, retour) {
     h('button.ligne', { on: { click: () => { fermer(); editeurObjectif(racine, ici); } } }, h('span.lib', O.modifierObjectif), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); editeurObjectif(racine, ici); } } }, h('span.lib', O.plusJalon), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(O.retirer, f => [h('p', { style: 'margin:0;line-height:1.45' }, O.retirerAide),
-      h('button.btn.danger', { on: { click: async () => { for (const j of jalonsDe(o)) await changer(j, { supprime: true }); await changer(o, { supprime: true }); f(); message(O.retire); retour(); } } }, O.retirer)]); } } },
+      h('button.btn.danger', { on: { click: async () => { const r = await supprimer([...jalonsDe(o), o]); f(); retour(); message(O.retire, { annuler: async () => { await r(); retour(); } }); } } }, O.retirer)]); } } },
       h('span.lib', { style: 'color:var(--echec-texte)' }, O.supprimerObjectif)))]);
   /** Q103 : décaler un jalon en retard (et les suivants si on veut). @param {number} i */
   const decaler = (i) => panneau(O.decaler, fermer => {
@@ -206,7 +169,7 @@ export function editeurObjectif(racine, retour) {
           h('button.btn.danger.moyen', { on: { click: () => { j.retire = true; dessiner(); } } }, O.retirerJalon))),
         h('button.btn.moyen.ajout', { on: { click: () => { const der = e.jalons.filter(j => !j.retire).at(-1); e.jalons.push({ titre: '', date: 0, criteres: [structuredClone(der?.criteres[0] ?? e.criteres[0] ?? { discipline: 'bloc', cote: '6A', blocs: 3 })] }); dessiner(); } } }, O.plusJalon)),
       o ? h('button.btn.danger.moyen', { on: { click: () => panneau(O.retirer, f => [h('p', { style: 'margin:0;line-height:1.45' }, O.retirerAide),
-        h('button.btn.danger', { on: { click: async () => { for (const j of jalonsDe(o)) await changer(j, { supprime: true }); await changer(o, { supprime: true }); f(); message(O.retire); retour(); } } }, O.retirer)]) } }, O.retirer) : h('span'));
+        h('button.btn.danger', { on: { click: async () => { const r = await supprimer([...jalonsDe(o), o]); f(); retour(); message(O.retire, { annuler: async () => { await r(); retour(); } }); } } }, O.retirer)]) } }, O.retirer) : h('span'));
   };
   dessiner();
   const enregistrer = async () => {
