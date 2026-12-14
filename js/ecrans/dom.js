@@ -130,3 +130,14 @@ export function panneau(titre, contenu) {
   /** @type {HTMLElement|null} */ (boite.querySelector('button, input, select'))?.focus();
   return fermer;
 }
+
+/**
+ * Règle du 14/12 : ce qu'on déplie vient en haut de l'écran (sous l'en-tête) ;
+ * s'il est plus long que l'écran, on fait défiler pour voir la suite.
+ * @param {Element} el
+ */
+export function amenerEnHaut(el) {
+  const tete = document.querySelector('.ecran > header.entete');
+  const h = tete ? tete.getBoundingClientRect().height : 0;
+  window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - h - 8));
+}

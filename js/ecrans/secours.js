@@ -115,7 +115,7 @@ export async function revoirCle(racine, retour) {
   const ici = () => ecranMots(racine, mots, {
     titre: K.revoirTitre, aide: K.revoirAide, retour,
     suite: () => verifier(racine, mots, { retour: ici, ok: async () => { await coffre.secoursVerifiee(); message(K.prete); retour(); } }),
-    autres: [h('button.btn.moyen', { style: 'border-color:transparent;color:var(--action-texte)', on: { click: nouvelle } }, K.nouvelle)]
+    autres: [h('button.btn.moyen', { on: { click: nouvelle } }, K.nouvelle)]
   });
   const nouvelle = () => panneau(K.nouvelleTitre, fermer => [
     h('p', { style: 'margin:0;line-height:1.45' }, K.nouvelleAide),

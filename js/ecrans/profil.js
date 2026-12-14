@@ -7,15 +7,15 @@
 import { h, afficher, panneau, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { changer, monCarnet, proprietaire, estMonCarnet } from '../session.js';
+import { changer, monCarnet, proprietaire } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { versSuivant } from '../noyau/progres.js';
 import { joursHabituels } from '../noyau/assistant.js';
 import { etatJalons, joursRestants } from '../noyau/plan.js';
 import { grandeTuile, septJours, crayon, ICO } from './tuiles.js';
-import { estCoach, grimpeurs, ecranGrimpeurs, ecranMonCoach, bandeau, grimpeurDe } from './coach.js';
+import { estCoach, grimpeurs, ecranGrimpeurs, ecranMonCoach } from './coach.js';
 import { objectifActif, jalonsDe, ecranObjectif, editeurObjectif } from './objectif.js';
-import { ecranSalles, ficheSalle, nouvelleSalle as nouvelleSalleDepuis, disciplinesDe, COULEURS_SALLES } from './salles.js';
+import { ecranSalles, nouvelleSalle as nouvelleSalleDepuis, COULEURS_SALLES } from './salles.js';
 import { afficherReglages } from './reglages.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -46,11 +46,10 @@ export function joursDe(carnet) {
  * @returns {HTMLElement[]}
  */
 export function ongletProfil(racine, nav) {
-  const c = monCarnet();
-  const moi = estMonCarnet();
+  // Remarque du 14/12 : Mon profil reste toujours le tien, même quand le coach a ouvert un autre carnet.
+  const c = proprietaire();
   const p = profilDu(c);
-  const g = moi ? undefined : grimpeurDe(c);
-  const prenom = String((p && lire(p, 'prenom', '')) || (g && lire(g, 'prenom', '')) || '');
+  const prenom = String((p && lire(p, 'prenom', '')) || '');
   const passages = coffre.liste('passage').filter(x => x.carnet === c);
   /** @type {Record<string, string>} */
   const dep = p ? lire(p, 'niveauDepart', {}) : {};
@@ -59,36 +58,35 @@ export function ongletProfil(racine, nav) {
     const n = v.niveau ?? dep[d] ?? '';
     return n ? `${T.seance.activites[d]} ${n}` : '';
   }).filter(Boolean).join(' · ');
-  const coach = moi && estCoach();
+  const coach = estCoach();
+  const photo = p ? String(lire(p, 'photo', '')) : '';
 
   const entete = h('section.entete-profil',
-    h('span.initiale-profil', (prenom.trim()[0] ?? '•').toUpperCase()),
+    h('button.avatar-profil', { 'aria-label': P.photo, on: { click: () => choisirPhoto(p, nav.revenir) } },
+      photo ? h('img', { src: photo, alt: '' }) : h('span.initiale-profil', (prenom.trim()[0] ?? '•').toUpperCase()),
+      h('span.badge-photo', { 'aria-hidden': 'true' }, picto(ICO.photo, { taille: 13 }))),
     h('span.corps',
       h('b.prenom', prenom || T.profil.titre),
       h('span.role', coach ? P.grimpeurCoach : P.grimpeur),
       niveaux && h('button.niveau-lien', { on: { click: nav.evolution } }, `${niveaux} ›`)));
 
-  // Mes infos
-  const disc = p ? String(lire(p, 'discipline', 'bloc')) : 'bloc';
-  const nomDisc = disc === 'deux' ? P.lesDeux : T.seance.activites[/** @type {'bloc'|'voie'} */ (disc)] ?? '';
-  const dsp = [dep.bloc && `départ bloc ${dep.bloc}`, dep.voie && `voie ${dep.voie}`].filter(Boolean).join(' · ');
+  // Mes infos : les jours habituels (la discipline et le niveau sont déjà dans l'en-tête)
+  const j = joursDe(c);
+  const nbJours = j.jours.filter(x => x.length).length;
   // Mon objectif
   const o = objectifActif();
   let objGrand = P.aFixer, objSous = '';
   if (o) {
     const ech = Number(lire(o, 'echeance', 0));
-    objGrand = String(lire(o, 'titre', ''));
+    objGrand = [String(lire(o, 'titre', '')), ech ? new Date(ech).toLocaleDateString('fr-BE', { month: 'short' }) : ''].filter(Boolean).join(' · ');
     const etats = etatJalons(jalonsDe(o), passages, coffre.trouver);
     const i = etats.findIndex(e => e.enCours);
-    objSous = [ech ? `${new Date(ech).toLocaleDateString('fr-BE', { month: 'short', year: 'numeric' })}` : '', i >= 0 ? P.jalon(i + 1, etats.length) : ''].filter(Boolean).join(' · ');
+    objSous = i >= 0 ? P.jalon(i + 1, etats.length) : '';
     void joursRestants;
   }
-  // Mes jours
-  const j = joursDe(c);
-  const nbJours = j.jours.filter(x => x.length).length;
   // Mon coach / Mes grimpeurs
   const liensCoach = coffre.liste('lien').filter(l => l.carnet === proprietaire() && String(lire(l, 'role', '')) === 'coach' && !lire(l, 'fin', false));
-  const quatrieme = !moi ? null : coach
+  const quatrieme = coach
     ? grandeTuile({ teinte: 'var(--lisere)', ico: ICO.groupe, titre: T.coach.mesGrimpeurs, grand: P.nGrimpeurs(grimpeurs().length), onclick: () => ecranGrimpeurs(racine, nav.revenir), nom: 'grimpeurs' })
     : grandeTuile({
       teinte: 'var(--lisere)', ico: ICO.groupe, titre: liensCoach.length > 1 ? P.mesCoachs : T.coach.monCoach, nom: 'coach',
@@ -96,34 +94,96 @@ export function ongletProfil(racine, nav) {
       sous: liensCoach.length === 1 && lire(liensCoach[0], 'dernierEnvoi', 0) ? P.envoyeIlYa('', Math.floor((Date.now() - Number(lire(liensCoach[0], 'dernierEnvoi', 0))) / 86_400_000)).replace(/^ · /, '') : '',
       onclick: () => ecranMonCoach(racine, nav.revenir)
     });
-
+  // Mes salles : tuile comme les autres (nombre et couleurs) ; toucher → liste des salles
   const salles = coffre.liste('salle').filter(s => !lire(s, 'archive', false)).sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr'));
   const toutes = coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr'));
   const couleurDe = (/** @type {Element} */ s) => String(lire(s, 'couleurCarte', '')) || COULEURS_SALLES[toutes.indexOf(s) % COULEURS_SALLES.length];
-  const carteSalles = h('section.carte.mes-salles',
-    h('div.ligne-titre', h('b', P.mesSalles), h('button.btn.ajout.petit-btn', { 'aria-label': T.reglages.ajouterSalle, on: { click: () => nouvelleSalleDepuis(racine, nav.revenir) } }, '+')),
-    salles.length === 0
-      ? h('button.carte-lien', { on: { click: () => nouvelleSalleDepuis(racine, nav.revenir) } }, h('b', { style: 'flex:1' }, P.aucuneSalle), h('span.fleche', '›'))
-      : h('div.mini-salles', ...salles.map(s => h('button.mini-salle', { style: `background:${couleurDe(s)}`, on: { click: () => ficheSalle(racine, s.id, nav.revenir) } },
-        h('b', String(lire(s, 'nom', ''))),
-        h('span.pilules', ...disciplinesDe(s).map(d => h('span.pilule', { class: d }, picto(PICTOS[d], { taille: 12, trait: 2.2 }), T.seance.activites[d])))))),
-    salles.length > 0 && h('button.btn.tonal.petit-btn', { style: 'align-self:flex-start', on: { click: () => ecranSalles(racine, nav.revenir) } }, `${T.reglages.gererSalles} ›`));
 
   return [
     h('header.entete', h('h1.grand', P.titre)),
     h('div.contenu',
-      bandeau(racine, nav.revenir),
       entete,
       h('div.grille-tuiles',
-        grandeTuile({ teinte: 'var(--action)', ico: ICO.profil, titre: P.mesInfos, grand: nomDisc, sous: dsp, onclick: () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'infos'), nom: 'infos' }),
-        grandeTuile({ teinte: 'var(--ocre-f)', ico: ICO.cible, titre: P.monObjectif, grand: objGrand, sous: objSous, onclick: () => o ? ecranObjectif(racine, nav.revenir) : editeurObjectif(racine, nav.revenir), nom: 'objectif' }),
-        grandeTuile({ teinte: 'var(--voie)', ico: ICO.jours, titre: P.mesJours, grand: septJours(j.jours.map(x => x[0] ?? '')), sous: P.joursHabituels(nbJours), onclick: () => ecranJours(racine, nav.revenir), nom: 'jours' }),
-        quatrieme),
-      carteSalles,
-      moi && h('div.lignes',
-        h('button.ligne', { role: 'switch', 'aria-checked': String(coach), on: { click: async () => { const pp = profilDu(proprietaire()); if (pp) await changer(pp, { coach: !coach }); nav.revenir(); } } },
-          h('span.lib', T.coach.jeSuisCoach, h('span.petit', T.coach.jeSuisCoachAide)), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(coach) }))))
+        grandeTuile({ teinte: 'var(--ocre-f)', ico: ICO.profil, titre: P.mesInfos, grand: h('span', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b.grand-tuile', P.nJoursSemaine(nbJours)), septJours(j.jours.map(x => x[0] ?? ''))), onclick: () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'infos'), nom: 'infos' }),
+        grandeTuile({ teinte: 'var(--prog)', ico: ICO.cible, titre: P.monObjectif, grand: objGrand, sous: objSous, onclick: () => o ? ecranObjectif(racine, nav.revenir) : editeurObjectif(racine, nav.revenir), nom: 'objectif' }),
+        grandeTuile({ teinte: '#2470AE', ico: ICO.salle, titre: P.mesSalles, nom: 'salles',
+          grand: h('span', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b.grand-tuile', P.nSalles(salles.length)), salles.length > 0 && h('span.carres-salles', ...salles.slice(0, 6).map(s => h('span', { style: `background:${couleurDe(s)}` })))),
+          sous: salles.map(s => String(lire(s, 'nom', ''))).join(' · '),
+          onclick: () => salles.length ? ecranSalles(racine, nav.revenir) : nouvelleSalleDepuis(racine, nav.revenir) }),
+        quatrieme))
   ];
+}
+
+/**
+ * Photo du profil (remarque du 14/12) : facultative, réduite à 256 px, gardée chiffrée dans le carnet ;
+ * jamais envoyée au coach.
+ * @param {Element|undefined} p @param {() => void} revenir
+ */
+function choisirPhoto(p, revenir) {
+  if (!p) return;
+  const prendre = () => {
+    const input = /** @type {HTMLInputElement} */ (h('input', { type: 'file', accept: 'image/*' }));
+    input.addEventListener('change', async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      const url = await reduire(f, 256);
+      if (url) { await changer(p, { photo: url }); revenir(); }
+    });
+    input.click();
+  };
+  if (!lire(p, 'photo', '')) { prendre(); return; }
+  panneau(P.photo, fermer => [h('p.aide', P.photoAide), h('div.lignes',
+    h('button.ligne', { on: { click: () => { fermer(); prendre(); } } }, h('span.lib', P.photoChoisir), h('span.val', '›')),
+    h('button.ligne', { on: { click: async () => { fermer(); await changer(p, { photo: '' }); revenir(); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, P.photoRetirer)))]);
+}
+/** Réduit une image en carré (JPEG). @param {File} f @param {number} taille @returns {Promise<string>} */
+function reduire(f, taille) {
+  return new Promise(res => {
+    const img = new Image();
+    const url = URL.createObjectURL(f);
+    img.onload = () => {
+      const cote = Math.min(img.width, img.height);
+      const c = document.createElement('canvas'); c.width = c.height = taille;
+      const ctx = c.getContext('2d');
+      if (!ctx) { res(''); return; }
+      ctx.drawImage(img, (img.width - cote) / 2, (img.height - cote) / 2, cote, cote, 0, 0, taille, taille);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); res(''); };
+    img.src = url;
+  });
+}
+
+/**
+ * Les jours habituels en lignes (Q43, Q100), pour Mes infos : jusqu'à 4 activités par jour ;
+ * devinés tant que rien n'est encodé.
+ * @param {() => void} ici
+ * @returns {Array<HTMLElement|false>}
+ */
+export function lignesJours(ici) {
+  const c = proprietaire();
+  const p = profilDu(c);
+  const { jours, devines } = joursDe(c);
+  /** @param {string[][]} js */
+  const garder = async (js) => { if (p) await changer(p, { jours: Object.fromEntries(js.map((x, i) => [String(i), x])) }); ici(); };
+  /** @param {number} i */
+  const choisir = (i) => panneau(P.joursNoms[i], fermer => {
+    const choisis = new Set(jours[i]);
+    const zone = h('div.boites', { style: 'grid-template-columns:repeat(2,1fr)' });
+    const dessiner = () => zone.replaceChildren(
+      h('button.boite', { 'aria-pressed': String(choisis.size === 0), style: 'min-height:52px', on: { click: () => { choisis.clear(); dessiner(); } } }, P.repos),
+      ...ACTS.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(choisis.has(a)), style: 'min-height:52px',
+        on: { click: () => { if (choisis.has(a)) choisis.delete(a); else if (choisis.size < 4) choisis.add(a); dessiner(); } } }, picto(PICTOS[a], { taille: 18 }), T.seance.activites[a])));
+    dessiner();
+    return [h('span.petit', P.jusqua4), zone,
+      h('button.btn.principal', { on: { click: async () => { fermer(); const js = jours.map(x => [...x]); js[i] = ACTS.filter(a => choisis.has(a)); await garder(js); } } }, T.enregistrer)];
+  });
+  return [
+    devines && h('div.rappel.ligne-devines', h('span', { style: 'flex:1' }, P.devines), h('button.btn.principal.petit-btn', { on: { click: () => garder(jours) } }, P.confirmer)),
+    h('div.lignes', ...jours.map((acts, i) => h('button.ligne', { class: devines ? 'devine' : '', on: { click: () => choisir(i) } },
+      h('span.lib', P.joursNoms[i]),
+      h('span.val', ...(acts.length ? acts.map(a => h('span.pilule', { class: a }, picto(PICTOS[/** @type {'bloc'} */ (a)], { taille: 12, trait: 2.2 }), T.seance.activites[/** @type {'bloc'} */ (a)])) : [P.repos]), ' ›'))))];
 }
 
 /**

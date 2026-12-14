@@ -88,29 +88,39 @@ export function ongletSalles(racine, revenir) {
  * « En bref » en tête d'une salle (0.6.1, Red) : par niveau, les blocs réussis,
  * les projets (essayés sans réussite) et les jamais essayés.
  * Q106 : les puces ✓ ✗ ○ et chaque barre filtrent les tuiles dessous.
- * @param {Element[]} blocs @param {Niveau[]} echelle @param {Discipline} d @param {VueSalle} vue @param {(v: Partial<VueSalle>) => void} ici
+ * @param {Array<{d: Discipline, echelle: Niveau[], blocs: Element[]}>} groupes @param {VueSalle} vue @param {(v: Partial<VueSalle>) => void} ici
  */
-function enBref(blocs, echelle, d, vue, ici) {
-  if (!blocs.length) return null;
+function enBref(groupes, vue, ici) {
+  const tous = groupes.flatMap(g => g.blocs);
+  if (!tous.length) return null;
   const etat = etatsDesBlocs();
-  const etats = blocs.map(b => ({ b, e: etat(b) }));
-  const n = (/** @type {string} */ e) => etats.filter(x => x.e === e).length;
-  const parNiveau = echelle.map(x => { const ici = etats.filter(y => lire(y.b, 'niveau') === x.n); return { x, ok: ici.filter(y => y.e === 'ok').length, projet: ici.filter(y => y.e === 'projet').length, jamais: ici.filter(y => y.e === 'jamais').length, tot: ici.length }; });
-  const max = Math.max(1, ...parNiveau.map(p => p.tot));
-  return h('section.carte.en-bref', { style: `--a:var(--${d})` },
-    h('h2', S.enBref, h('span.petit', S.nbBlocs(blocs.length))),
+  const n = (/** @type {string} */ e) => tous.filter(b => etat(b) === e).length;
+  const cotes = vue.cotes ?? [];
+  const deux = groupes.length > 1;
+  const sigle = (/** @type {Discipline} */ d) => d === 'bloc' ? 'B' : 'V';
+  const bas = (/** @type {{blocs: Element[], echelle: Niveau[], d: Discipline}} */ g) => {
+    const etats = g.blocs.map(b => ({ b, e: etat(b) }));
+    const parNiveau = g.echelle.map(x => { const l = etats.filter(y => lire(y.b, 'niveau') === x.n); return { x, ok: l.filter(y => y.e === 'ok').length, projet: l.filter(y => y.e === 'projet').length, jamais: l.filter(y => y.e === 'jamais').length, tot: l.length }; });
+    const max = Math.max(1, ...parNiveau.map(p => p.tot));
+    return h('div.barres-niveaux', { style: `--a:var(--${g.d})`, role: 'group', 'aria-label': parNiveau.map(p => `${p.x.n} : ${p.tot}`).join(', ') },
+      deux && h('span.sigle-barres', { class: g.d }, sigle(g.d)),
+      ...parNiveau.map(p => { const cle = `${g.d}:${p.x.n}`; const choisie = cotes.includes(cle);
+        return h('button.col', { class: choisie ? 'choisie' : '', 'aria-pressed': String(choisie), 'aria-label': `${p.x.n} : ${p.tot}`, on: { click: () => ici({ cotes: choisie ? cotes.filter(c => c !== cle) : [...cotes, cle] }) } },
+          h('span.pile-niv', { style: `height:${p.tot ? Math.max(8, p.tot / max * 100) : 0}px` },
+            p.jamais ? h('span.jamais', { style: `flex:${p.jamais}` }) : null, p.projet ? h('span.projet', { style: `flex:${p.projet}` }) : null, p.ok ? h('span.ok', { style: `flex:${p.ok}` }) : null),
+          h('b.cote-col', p.x.n.length > 3 ? p.x.n.slice(0, 3) : p.x.n),
+          h('span.nb-col', p.tot ? String(p.tot) : ''),
+          !estCommune(g.echelle) && h('span.petit', { style: 'font-size:10px' }, `≈${p.x.eq}`)); }));
+  };
+  return h('section.carte.en-bref',
+    h('h2', S.enBref, h('span.petit', S.nbBlocs(tous.length))),
+    ...groupes.map(bas),
+    h('span.petit', S.enBrefLegende),
     h('div.filtres', { role: 'group', 'aria-label': S.enBref }, ...(/** @type {const} */ ([['ok', `✓ ${S.reussisCourt} ${n('ok')}`], ['projet', `✗ ${S.essayesCourt} ${n('projet')}`], ['jamais', `○ ${S.jamaisCourt} ${n('jamais')}`]])).map(([k, l]) =>
-      h('button.puce', { 'aria-pressed': String(vue.filtre === k), on: { click: () => ici({ filtre: vue.filtre === k ? '' : k }) } }, l))),
-    false && h('span', { style: 'font-size:14px;display:flex;gap:12px;flex-wrap:wrap' }, h('b.texte-ok', S.reussis(n('ok'))), h('b', { style: 'color:var(--echec-texte)' }, S.projets(n('projet'))), h('span', S.jamaisEssayes(n('jamais')))),
-    h('div.barres-niveaux', { role: 'img', 'aria-label': parNiveau.map(p => `${p.x.n} : ${p.tot}`).join(', ') },
-      ...parNiveau.map(p => h('button.col', { class: vue.cote === p.x.n ? 'choisie' : '', 'aria-label': `${p.x.n} : ${p.tot}`, on: { click: () => ici({ cote: vue.cote === p.x.n ? '' : p.x.n }) } }, h('b', p.tot ? String(p.tot) : ''),
-        h('span.pile-niv', { style: `height:${p.tot ? Math.max(8, p.tot / max * 100) : 0}px` },
-          p.jamais ? h('span.jamais', { style: `flex:${p.jamais}` }) : null, p.projet ? h('span.projet', { style: `flex:${p.projet}` }) : null, p.ok ? h('span.ok', { style: `flex:${p.ok}` }) : null),
-        h('b', p.x.n.length > 3 ? p.x.n.slice(0, 3) : p.x.n), !estCommune(echelle) && h('span.petit', { style: 'font-size:10px' }, `≈${p.x.eq}`)))),
-    h('span.petit', S.enBrefLegende));
+      h('button.puce', { 'aria-pressed': String(vue.filtre === k), on: { click: () => ici({ filtre: vue.filtre === k ? '' : k }) } }, l))));
 }
 
-/** @typedef {{discipline?: Discipline, secteur?: string, demontes?: boolean, filtre?: string, cote?: string}} VueSalle */
+/** @typedef {{discipline?: Discipline|'deux', secteur?: string, demontes?: boolean, filtre?: string, cotes?: string[]}} VueSalle */
 
 /** État de chaque bloc pour le carnet ouvert : réussi, essayé (projet) ou jamais tenté. */
 function etatsDesBlocs() {
@@ -189,15 +199,23 @@ export function ficheSalle(racine, id, retour, vue = {}) {
   const salle = coffre.trouver(id);
   if (!salle) { retour(); return; }
   const ds = disciplinesDe(salle);
-  const d = vue.discipline && ds.includes(vue.discipline) ? vue.discipline : ds[0];
+  // Remarque du 14/12 : Blocs · Voies · Les deux ; « Les deux » montre les deux échelles, avec leur sigle
+  const lesDeux = vue.discipline === 'deux' && ds.length > 1;
+  const d = /** @type {Discipline} */ (vue.discipline && vue.discipline !== 'deux' && ds.includes(vue.discipline) ? vue.discipline : ds[0]);
+  const montrees = lesDeux ? ds : [d];
   const echelle = echelleDe(salle, d);
-  const secteurs = secteursDe(id, d);
+  const secteurs = lesDeux ? [] : secteursDe(id, d);
   const secteur = vue.secteur && secteurs.some(s => s.id === vue.secteur) ? vue.secteur : '';
-  const ici = (/** @type {Partial<typeof vue>} */ v) => ficheSalle(racine, id, retour, { discipline: d, secteur, demontes: vue.demontes, filtre: vue.filtre, cote: vue.cote, ...v });
+  const ici = (/** @type {Partial<VueSalle>} */ v) => ficheSalle(racine, id, retour, { discipline: lesDeux ? 'deux' : d, secteur, demontes: vue.demontes, filtre: vue.filtre, cotes: vue.cotes, ...v });
   const etatDe = etatsDesBlocs();
-  const tous = blocsDe(id).filter(b => lire(b, 'discipline', 'bloc') === d);
-  const visibles = tous.filter(b => !lire(b, 'archive', false) && (!secteur || lire(b, 'secteur', '') === secteur) && (!vue.filtre || etatDe(b) === vue.filtre) && (!vue.cote || lire(b, 'niveau') === vue.cote))
-    .sort((a, b) => echelle.findIndex(x => x.n === lire(a, 'niveau')) - echelle.findIndex(x => x.n === lire(b, 'niveau')));
+  const discDe = (/** @type {Element} */ b) => /** @type {Discipline} */ (lire(b, 'discipline', 'bloc'));
+  const tous = blocsDe(id).filter(b => montrees.includes(discDe(b)));
+  const cotes = vue.cotes ?? [];
+  const groupes = montrees.map(x => ({ d: x, echelle: echelleDe(salle, x), blocs: tous.filter(b => discDe(b) === x && !lire(b, 'archive', false)) }));
+  const rang = (/** @type {Element} */ b) => { const g = groupes.findIndex(x => x.d === discDe(b)); return g * 1000 + groupes[g].echelle.findIndex(x => x.n === lire(b, 'niveau')); };
+  const visibles = tous.filter(b => !lire(b, 'archive', false) && (!secteur || lire(b, 'secteur', '') === secteur) && (!vue.filtre || etatDe(b) === vue.filtre) && (!cotes.length || cotes.includes(`${discDe(b)}:${lire(b, 'niveau')}`)))
+    .sort((a, b) => rang(a) - rang(b));
+  const tuileDe = (/** @type {Element} */ b) => tuile(b, echelleDe(salle, discDe(b)), { onclick: () => ficheBloc(racine, b.id, () => ici({})), marque: lesDeux ? h('span.sigle-tuile', { class: discDe(b) }, discDe(b) === 'bloc' ? 'B' : 'V') : undefined });
   const demontes = tous.filter(b => lire(b, 'archive', false));
 
   // Q105 : ⋯ de la salle = Modifier (nom, couleur de la carte, secteurs) · Partager · Archiver
@@ -242,21 +260,22 @@ export function ficheSalle(racine, id, retour, vue = {}) {
           h('span.pilules', ...ds.map(x => h('span.pilule', { class: x }, picto(PICTOS[x], { taille: 12, trait: 2.2 }), x === 'bloc' ? 'Bloc' : 'Voie'))),
           h('span.petit', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`))),
         crayon(S.echelleTitre(d), () => ecranEchelle(racine, id, d, () => ici({})))),
-      enBref(tous.filter(b => !lire(b, 'archive', false)), echelle, d, vue, ici),
       ds.length > 1 && h('div.segments', { role: 'group', 'aria-label': S.disciplines },
-        ...ds.map(x => h('button', { 'aria-pressed': String(x === d), on: { click: () => ici({ discipline: x, secteur: '', cote: '', filtre: '' }) } }, x === 'bloc' ? 'Blocs' : 'Voies'))),
+        ...ds.map(x => h('button', { 'aria-pressed': String(!lesDeux && x === d), on: { click: () => ici({ discipline: x, secteur: '', cotes: [], filtre: '' }) } }, x === 'bloc' ? 'Blocs' : 'Voies')),
+        h('button', { 'aria-pressed': String(lesDeux), on: { click: () => ici({ discipline: 'deux', secteur: '', cotes: [], filtre: '' }) } }, S.lesDeux)),
+      enBref(groupes, vue, ici),
       secteur && h('button.btn.petit-btn', { style: 'align-self:flex-end', 'aria-label': S.optionsSecteur, on: { click: demonterSecteur } }, `${S.secteur} ⋯`),
       secteurs.length > 0 && h('div.segments', { role: 'group', 'aria-label': S.secteurs, style: 'overflow-x:auto' },
         h('button', { 'aria-pressed': String(!secteur), on: { click: () => ici({ secteur: '' }) } }, S.tout),
         ...secteurs.map(s => h('button', { 'aria-pressed': String(s.id === secteur), on: { click: () => ici({ secteur: s.id }) } }, String(lire(s, 'nom', ''))))),
       h('div.grille',
-        ...visibles.map(b => tuile(b, echelle, { onclick: () => ficheBloc(racine, b.id, () => ici({})) })),
+        ...visibles.map(tuileDe),
         h('button.tuile-ajout', { on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.plusBloc : S.plusVoie)),
       visibles.length === 0 && h('p.petit', d === 'bloc' ? S.aucunBloc : S.aucuneVoie),
       demontes.length > 0 && h('div.repli', vue.demontes ? { 'open-repli': '' } : {},
         h('button.tete', { 'aria-expanded': String(!!vue.demontes), on: { click: () => ici({ demontes: !vue.demontes }) } },
           h('span', { style: 'color:var(--gris)' }, vue.demontes ? '▾' : '▸'), h('span', { style: 'flex:1' }, S.demontes), h('span.resume', S.historiqueGarde(demontes.length))),
-        vue.demontes && h('div.corps-repli', h('div.grille', ...demontes.map(b => tuile(b, echelle, { onclick: () => ficheBloc(racine, b.id, () => ici({})) })))))),
+        vue.demontes && h('div.corps-repli', h('div.grille', ...demontes.map(tuileDe))))),
     h('div.bas.rangee',
       h('button.btn.ajout', { on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.plusBlocBtn : S.plusVoieBtn))));
 }

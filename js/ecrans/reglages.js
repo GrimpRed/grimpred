@@ -5,6 +5,7 @@ import { T } from '../textes.js';
 import * as theme from '../adaptateurs/theme.js';
 import * as coffre from '../stockage/coffre.js';
 import { lire } from '../noyau/modele.js';
+import { lignesJours } from './profil.js';
 import { VERSION } from '../version.js';
 import { changer, proprietaire } from '../session.js';
 import { COMMUNE } from '../noyau/echelles.js';
@@ -72,11 +73,17 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
   const titres = { infos: T.profil.mesInfos, sauvegarde: R.sauvegarde, donnees: R.enClair, reglages: R.titre };
   const disciplines = /** @type {Array<[string, string]>} */ ([['bloc', 'Bloc'], ['voie', 'Voie'], ['deux', T.profil.lesDeux]]);
   const groupes = {
+    // Mes infos (remarques du 14/12) : Mes jours, puis prénom, discipline, niveau de départ et « Je suis coach »
     infos: () => [
+      h('span.etiquette', T.profil.mesJours),
+      ...lignesJours(ici),
+      h('span.etiquette', T.profil.mesInfos),
       h('div.lignes',
         ligne(T.reglages.prenom, prenom || '—', () => texte(T.reglages.prenom, prenom, v => ({ prenom: v }))),
         ligne(T.reglages.discipline, (disciplines.find(d => d[0] === disc) ?? disciplines[0])[1], () => choix(T.reglages.discipline, disciplines, disc, v => ({ discipline: v }))),
-        ligne(T.reglages.niveauDepart, niveaux || '—', () => niveauDepart(), T.reglages.niveauDepartAide))],
+        ligne(T.reglages.niveauDepart, niveaux || '—', () => niveauDepart(), T.reglages.niveauDepartAide),
+        h('button.ligne', { role: 'switch', 'aria-checked': String(!!(profil && lire(profil, 'coach', false))), on: { click: async () => { if (profil) await changer(profil, { coach: !lire(profil, 'coach', false) }); ici(); } } },
+          h('span.lib', T.coach.jeSuisCoach, h('span.petit', T.coach.jeSuisCoachAide)), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(!!(profil && lire(profil, 'coach', false))) })))],
     reglages: () => [
       h('div.groupe', h('span.titre', `${T.reglages.apparence} · ${T.reglages.autoAide}`),
         h('div.segments', { role: 'group', 'aria-label': T.reglages.apparence }, seg('auto', T.reglages.auto), seg('clair', T.reglages.clair), seg('sombre', T.reglages.sombre))),

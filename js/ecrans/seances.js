@@ -18,11 +18,12 @@ import { prevues, editeurPrevue } from './programme.js';
 import { cycles, prevuesDuCycle, assistant, enregistrerModele } from './assistant.js';
 import { ecranFiche } from './bibliotheque.js';
 import { lignesRappel } from './sauvegarde.js';
-import { bandeau, estCoach, grimpeurs, liens, preparerEnvoi } from './coach.js';
+import { enteteCarnet, estCoach, grimpeurs, liens, preparerEnvoi } from './coach.js';
 import { objectifActif, jalonsDe, editeurObjectif } from './objectif.js';
 import { passagesDe, bilansDuGroupe } from './seance.js';
 import { carteT } from './tuiles.js';
 import { nouvelleSalle } from './salles.js';
+import { joursDe } from './profil.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'bloc'|'voie'|'maison'|'course'} Activite */
@@ -32,8 +33,13 @@ const S = T.seances;
 /** État de l'écran (gardé entre deux affichages). */
 const etat = {
   avant: 8, vue: /** @type {'semaines'|'mois'} */ ('semaines'), cible: 0, mois: 0, jour: 0,
-  /** @type {Set<number>} */ ouvertes: new Set(), aujOuvert: false, rappelsOuverts: false, moisDemande: false
+  /** @type {Set<number>} */ ouvertes: new Set(), aujOuvert: false, rappelsOuverts: false, moisDemande: false,
+  /** groupes et blocs dépliés @type {Set<string>} */ groupes: new Set(),
+  /** élément à remettre en haut de l'écran après un dépliage @type {string} */ defiler: '',
+  /** séance prévue en cours de déplacement (appui long, vue Mois) @type {string} */ deplacer: ''
 };
+/** Règle du 14/12 : ce qu'on déplie vient en haut de l'écran. */
+export function aDefiler() { const d = etat.defiler; etat.defiler = ''; return d; }
 
 /** Ouvre Programme sur une semaine (depuis Évolution). @param {number} l lundi */
 export function montrerSemaine(l) { if (etat.moisDemande) { etat.moisDemande = false; return; } etat.cible = l; etat.vue = 'semaines'; etat.ouvertes.add(l); const n = Math.ceil((lundi(Date.now()) - l) / (7 * JOUR)); if (n > etat.avant) etat.avant = n; }
@@ -148,23 +154,28 @@ export function ongletProgramme(racine, nav) {
       .sort((x, y) => x.t - y.t).map(x => x.el);
   };
 
-  // ---------- les semaines ----------
-  const lundis = new Set([actuelle]);
-  for (const s of faites) lundis.add(lundi(Number(lire(s, 'debut', 0))));
-  for (const p of ps) lundis.add(lundi(Number(lire(p, 'jour', 0))));
-  const bc = blocCourant();
-  if (bc && finDe(bc) > actuelle) for (let l = Math.max(actuelle, lundi(Number(lire(bc, 'debut', 0)))); l < finDe(bc); l += 7 * JOUR) lundis.add(lundi(l + JOUR));
-  const toutesSemaines = [...lundis].sort((a, b) => a - b);
-  const passees = toutesSemaines.filter(l => l < actuelle);
-  const cachees = Math.max(0, passees.length - etat.avant);
-  const semaines = toutesSemaines.filter(l => l >= actuelle || passees.indexOf(l) >= cachees);
+  // ---------- les semaines (remarques du 14/12) ----------
+  // Tout ce qui est passé ou à venir est replié : le bloc en cours (carte mauve) montre
+  // « Semaines passées · n », la semaine en cours dépliée, « Semaines à venir · n » ;
+  // les blocs suivants et précédents se déplient chacun sur leurs semaines.
+  const bs = blocsTries();
+  const bc = bs.find(c => lundi(Number(lire(c, 'debut', 0))) <= actuelle && finDe(c) > actuelle);
+  const passesB = bs.filter(c => finDe(c) <= actuelle).reverse();
+  const futursB = bs.filter(c => lundi(Number(lire(c, 'debut', 0))) > actuelle);
+  /** Les lundis d'un bloc. @param {Element} c */
+  const lundisDe = (c) => { const out = []; for (let l = lundi(Number(lire(c, 'debut', 0))); l < finDe(c); l += 7 * JOUR) out.push(lundi(l + JOUR)); return out; };
+  // semaines hors bloc qui ont une séance faite ou prévue
+  const horsBloc = new Set();
+  for (const s of faites) horsBloc.add(lundi(Number(lire(s, 'debut', 0))));
+  for (const p of ps) horsBloc.add(lundi(Number(lire(p, 'jour', 0))));
+  for (const l of [...horsBloc]) if (blocDeLaSemaine(l)) horsBloc.delete(l);
 
   /** @param {number} l */
   const titreSemaine = (l) => {
     const b = blocDeLaSemaine(l);
-    return { titre: b ? G.semaineDuBloc(b.n, b.k, b.s) : G.horsBloc, phase: b?.phase ?? '' };
+    return { titre: b ? G.semaineDuBloc(b.n, b.k, b.s) : G.semaineDu(date(l, { day: 'numeric', month: 'short' })), phase: b?.phase ?? '' };
   };
-  /** Les 7 jours d'une semaine : un point par jour, couleur de la première séance. @param {number} l */
+  /** Les 7 jours d'une semaine repliée : un point par jour. @param {number} l */
   const points = (l) => h('span.points-semaine', ...Array.from({ length: 7 }, (_, i) => {
     const de = l + i * JOUR, a = de + JOUR;
     const f = faites.find(s => { const t = Number(lire(s, 'debut', 0)); return t >= de && t < a; });
@@ -178,69 +189,115 @@ export function ongletProgramme(racine, nav) {
     if (duLundi.length) return `${duLundi.filter(p => statut(p, toutes) === 'faite').length}/${duLundi.length}`;
     return G.nSeances(faites.filter(s => lundi(Number(lire(s, 'debut', 0))) === l).length);
   };
-  /** Le calendrier de 7 jours de la semaine dépliée. @param {number} l */
+  /** Le calendrier de 7 jours : un rond par jour avec l'initiale de l'activité (B · V · P · C). @param {number} l */
   const calendrier = (l) => h('div.cal-semaine', ...T.aujourdhui.jours.map((lettre, i) => {
     const de = l + i * JOUR, a = de + JOUR;
     const f = faites.filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= de && t < a; });
     const p = ps.filter(x => { const t = Number(lire(x, 'jour', 0)); const st = statut(x, toutes); return t >= de && t < a && st !== 'faite'; });
     const auj = Date.now() >= de && Date.now() < a;
+    const acts = [...f.map(s => ({ a: String(lire(s, 'activite', '')), e: 'fait' })), ...p.map(x => ({ a: String(lire(x, 'activite', '')), e: statut(x, toutes) === 'sautee' ? 'saute' : 'prevu' }))];
     return h('span.jour', { class: auj ? 'aujourdhui' : '' },
       h('span.lettre', lettre), h('b.num', String(new Date(de + 2 * 3600 * 1000).getDate())),
-      h('span.points-jour', ...f.map(s => h('span', { class: `${String(lire(s, 'activite', ''))} fait` })), ...p.map(x => h('span', { class: `${String(lire(x, 'activite', ''))} prevu` }))));
+      h('span.ronds-jour', ...acts.slice(0, 2).map(x => h('span.rond-initiale', { class: `${x.a} ${x.e}`, 'aria-label': nomAct(x.a) }, G.lettres[/** @type {Activite} */ (x.a)] ?? ''))));
   }));
 
-  /** @param {number} l */
+  /** Une semaine : repliée en une ligne, ou dépliée (la semaine en cours par défaut). @param {number} l */
   const semaine = (l) => {
     const { titre, phase } = titreSemaine(l);
     const classe = l === actuelle ? 'actuelle' : l > actuelle ? 'future' : 'passee';
     const ouverte = l === actuelle ? !etat.ouvertes.has(-l) : etat.ouvertes.has(l);
-    const basculer = () => { if (l === actuelle) { if (etat.ouvertes.has(-l)) etat.ouvertes.delete(-l); else etat.ouvertes.add(-l); } else if (etat.ouvertes.has(l)) etat.ouvertes.delete(l); else etat.ouvertes.add(l); ici(); };
+    const id = l === actuelle ? 'cette-semaine' : `semaine-${l}`;
+    const basculer = () => { if (l === actuelle) { if (etat.ouvertes.has(-l)) etat.ouvertes.delete(-l); else etat.ouvertes.add(-l); } else if (etat.ouvertes.has(l)) etat.ouvertes.delete(l); else etat.ouvertes.add(l); etat.defiler = id; ici(); };
     const dates = `${date(l, { day: 'numeric', month: 'short' })} → ${date(l + 6 * JOUR, { day: 'numeric', month: 'short' })}`;
-    if (!ouverte) return h('section.semaine-fil', { id: l === actuelle ? 'cette-semaine' : `semaine-${l}`, class: classe },
+    if (!ouverte) return h('section.semaine-fil', { id, class: classe },
       h('span.rond-fil', { 'aria-hidden': 'true' }, l < actuelle ? '✓' : ''),
       h('button.semaine-repliee', { 'aria-expanded': 'false', on: { click: basculer } },
         h('span.corps', h('b', titre), points(l)), bandePhase(phase), h('b.compte', compte(l)), h('span.fleche', '▸')));
     const duLundi = ps.filter(p => lundi(Number(lire(p, 'jour', 0))) === l);
     const resume = duLundi.length ? G.faitesPrevues(duLundi.filter(p => statut(p, toutes) === 'faite').length, duLundi.length) : G.nSeances(faites.filter(s => lundi(Number(lire(s, 'debut', 0))) === l).length);
-    return h('section.semaine-fil', { id: l === actuelle ? 'cette-semaine' : `semaine-${l}`, class: classe },
+    return h('section.semaine-fil', { id, class: classe },
       h('span.rond-fil', { 'aria-hidden': 'true' }, l < actuelle ? '✓' : ''),
-      h('div.carte.tete-semaine',
+      h('div.carte.tete-semaine', { class: l === actuelle ? 'en-cours' : '' },
         h('button.ligne-titre', { 'aria-expanded': 'true', on: { click: basculer } }, h('b.titre-semaine', titre), bandePhase(phase), h('span.fleche', '▾')),
         h('span.petit', `${dates} · ${resume}`),
-        calendrier(l)),
-      ...lignesEntre(l, l + 7 * JOUR));
+        calendrier(l),
+        h('div.lignes-semaine', ...lignesEntre(l, l + 7 * JOUR))));
+  };
+  /**
+   * Un groupe de semaines replié sur une ligne (« Semaines passées · 4 ») ; déplié, ses semaines repliées.
+   * @param {string} cle @param {number[]} ls @param {string} titre @param {'passee'|'future'} sens
+   */
+  const groupe = (cle, ls, titre, sens) => {
+    if (!ls.length) return null;
+    const ouvert = etat.groupes.has(cle);
+    const de = titreSemaine(ls[0]).titre.replace(/^Semaine /, 'S').replace(/\/\d+$/, ''), a = titreSemaine(ls.at(-1) ?? ls[0]).titre.replace(/^Semaine /, 'S').replace(/\/\d+$/, '');
+    const phases = [...new Set(ls.map(l => titreSemaine(l).phase).filter(Boolean))];
+    const prevuesG = ps.filter(p => ls.includes(lundi(Number(lire(p, 'jour', 0)))));
+    const ligne = h('section.semaine-fil.groupe', { id: `groupe-${cle}`, class: sens },
+      h('span.rond-fil', { 'aria-hidden': 'true' }, sens === 'passee' ? '✓' : ''),
+      h('button.semaine-repliee', { 'aria-expanded': String(ouvert), on: { click: () => { if (ouvert) etat.groupes.delete(cle); else etat.groupes.add(cle); etat.defiler = `groupe-${cle}`; ici(); } } },
+        h('span.corps', h('b', titre), h('span.petit', ls.length > 1 && /^S\d/.test(de) ? `${de} → ${a}` : `${date(ls[0], { day: 'numeric', month: 'short' })} → ${date((ls.at(-1) ?? ls[0]) + 6 * JOUR, { day: 'numeric', month: 'short' })}`)),
+        sens === 'future' && phases.length > 0 && h('span.mini-phases', ...phases.map(ph => h('span.phase', { class: ph, 'aria-label': phaseNom(ph) }))),
+        prevuesG.length > 0 && h('b.compte', `${prevuesG.filter(p => statut(p, toutes) === 'faite').length}/${prevuesG.length}`),
+        h('span.fleche', ouvert ? '▾' : '▸')));
+    return ouvert ? h('div.groupe-ouvert', ligne, ...ls.map(semaine)) : ligne;
   };
 
   // ---------- en tête ----------
-  const enCours = seanceEnCours();
   const carteAuj = carteAujourdhui(racine, nav, { toutes, faites, ps });
-  const carteBloc = bc ? carteDuBloc(racine, bc, ici, toutes) : null;
   const pourCommencer = cartePourCommencer(racine, ici);
-  void enCours;
-
-  const tete = [
-    h('header.entete', h('h1.grand', G.titre), h('button.icone', { 'aria-label': T.options, on: { click: () => menuProgramme(racine, ici) } }, '⋯')),
-  ];
+  const tete = [enteteCarnet(racine, ici, G.titre, () => menuProgramme(racine, ici))];
   const segment = h('div.segments', { role: 'group', 'aria-label': G.titre },
     h('button', { 'aria-pressed': String(etat.vue === 'semaines'), on: { click: () => { etat.vue = 'semaines'; ici(); } } }, G.semaines),
     h('button', { 'aria-pressed': String(etat.vue === 'mois'), on: { click: () => { etat.vue = 'mois'; etat.mois = 0; etat.jour = 0; ici(); } } }, G.mois));
 
-  if (etat.vue === 'mois') return [...tete, h('div.contenu', bandeau(racine, ici), segment, carteAuj, carteBloc, ...vueMois(racine, ici, { toutes, faites, ps, lignesEntre }))];
+  // la vue Mois n'a pas la carte Aujourd'hui (remarque du 14/12)
+  if (etat.vue === 'mois') return [...tete, h('div.contenu', segment, ...vueMois(racine, ici, { toutes, faites, ps, lignesEntre }))];
 
+  /** Un bloc passé ou à venir : sa carte repliée ; dépliée, ses semaines repliées. @param {Element} c @param {'passe'|'suivant'|'avenir'} genre */
+  const blocReplie = (c, genre) => {
+    const cle = `bloc-${c.id}`;
+    const ouvert = etat.groupes.has(cle);
+    return h('div.bloc-replie', { id: cle },
+      carteDuBloc(racine, c, ici, toutes, { genre, ouvert, basculer: () => { if (ouvert) etat.groupes.delete(cle); else etat.groupes.add(cle); etat.defiler = cle; ici(); } }),
+      ouvert && h('div.semaines-du-bloc', ...lundisDe(c).map(semaine)));
+  };
+  const hbPasses = [...horsBloc].filter(l => l < actuelle).sort((x, y) => x - y);
+  const hbFuturs = [...horsBloc].filter(l => l > actuelle).sort((x, y) => x - y);
+  /** @type {(HTMLElement|null|false)[]} */
+  const corps = [];
+  // blocs précédents (le plus récent en haut)
+  if (passesB.length) {
+    const ouvert = etat.groupes.has('precedents');
+    corps.push(h('button.ligne-groupe', { id: 'precedents', 'aria-expanded': String(ouvert), on: { click: () => { if (ouvert) etat.groupes.delete('precedents'); else etat.groupes.add('precedents'); etat.defiler = 'precedents'; ici(); } } },
+      h('b', { style: 'flex:1' }, G.blocsPrecedents(passesB.length)), h('span.fleche', ouvert ? '▾' : '▸')));
+    if (ouvert) corps.push(...passesB.map(c => blocReplie(c, 'passe')));
+  }
+  if (bc) {
+    const cle = `bloc-${bc.id}`;
+    const ouvert = !etat.groupes.has(`ferme-${cle}`);
+    const ls = lundisDe(bc);
+    corps.push(carteDuBloc(racine, bc, ici, toutes, { genre: 'encours', ouvert, basculer: () => { if (ouvert) etat.groupes.add(`ferme-${cle}`); else etat.groupes.delete(`ferme-${cle}`); ici(); } }));
+    if (ouvert) corps.push(h('div.fil-du-bloc',
+      groupe('passees', [...hbPasses, ...ls.filter(l => l < actuelle)].sort((x, y) => x - y), G.semainesPassees(hbPasses.length + ls.filter(l => l < actuelle).length), 'passee'),
+      semaine(actuelle),
+      groupe('avenir', ls.filter(l => l > actuelle), G.semainesAVenir(ls.filter(l => l > actuelle).length), 'future')));
+  } else {
+    corps.push(h('div.fil-du-bloc',
+      groupe('passees', hbPasses, G.semainesPassees(hbPasses.length), 'passee'),
+      semaine(actuelle),
+      groupe('avenir', hbFuturs.filter(l => !futursB.length || l < lundi(Number(lire(futursB[0], 'debut', 0)))), G.semainesAVenir(hbFuturs.length), 'future')));
+  }
+  futursB.forEach((c, i) => corps.push(blocReplie(c, i === 0 ? 'suivant' : 'avenir')));
   // fin du prévu : « Après le bloc · Construire le suivant » (Q57)
-  const apres = h('section.semaine-fil.future.apres', h('span.rond-fil', { 'aria-hidden': 'true' }),
-    h('button.carte-lien.pointilles', { on: { click: () => assistant(racine, ici, ici) } }, h('b', { style: 'flex:1' }, bc && finDe(bc) > actuelle ? G.apresBloc : G.rienDePrevu), h('span.fleche', '›')));
+  corps.push(h('button.carte-lien.pointilles.apres', { on: { click: () => assistant(racine, ici, ici) } }, h('b', { style: 'flex:1' }, bc || futursB.length ? G.apresBloc : G.rienDePrevu), h('span.fleche', '›')));
 
   return [...tete,
     h('div.contenu',
-      bandeau(racine, ici),
       segment,
       pourCommencer,
       carteAuj,
-      carteBloc,
-      cachees > 0 && h('button.btn.tonal', { on: { click: () => { etat.avant += 8; ici(); } } }, S.plusAnciennes(cachees)),
-      ...semaines.map(semaine),
-      apres)];
+      ...corps)];
 }
 
 /**
@@ -324,20 +381,45 @@ function rappelsSuivi(racine, ici) {
   return out;
 }
 
+/** Nom d'un bloc (14/12) : « En cours · nom », « Suivant · nom », sinon son nom ou « Bloc du 7 déc. ». @param {Element} c @param {'encours'|'suivant'|'avenir'|'passe'} [genre] */
+export function nomBloc(c, genre) {
+  const t = String(lire(c, 'titre', '')).trim();
+  const propre = /^Bloc \d+$/.test(t) ? '' : t;
+  if (genre === 'encours') return G.enCoursNom(propre);
+  if (genre === 'suivant') return G.suivantNom(propre);
+  if (genre === 'avenir') return G.aVenirNom(propre);
+  return propre || G.blocDu(date(Number(lire(c, 'debut', 0)), { day: 'numeric', month: 'short', year: 'numeric' }));
+}
+/** Le genre d'un bloc par rapport à aujourd'hui. @param {Element} c */
+export function genreBloc(c) {
+  const l = lundi(Date.now());
+  if (finDe(c) <= l) return 'passe';
+  if (lundi(Number(lire(c, 'debut', 0))) <= l) return 'encours';
+  const futurs = blocsTries().filter(x => lundi(Number(lire(x, 'debut', 0))) > l);
+  return futurs[0]?.id === c.id ? 'suivant' : 'avenir';
+}
+
 /**
- * La carte du bloc en cours (ocre) : ouvre la fiche du bloc (Q50).
+ * La carte d'un bloc (Q50, remarques du 14/12) : mauve pleine pour le bloc en cours,
+ * mauve pâle pour les autres ; toucher le texte ouvre la fiche, ▾ / ▸ plie ses semaines.
  * @param {HTMLElement} racine @param {Element} c @param {() => void} ici @param {Element[]} toutes
+ * @param {{genre: 'encours'|'suivant'|'avenir'|'passe', ouvert: boolean, basculer: () => void}} o
  */
-function carteDuBloc(racine, c, ici, toutes) {
+function carteDuBloc(racine, c, ici, toutes, o) {
   const e = etatCycle(c, prevuesDuCycle(c), p => statut(p, toutes));
   /** @type {import('../noyau/plan.js').Critere[]} */
   const feux = lire(c, 'feux', []);
   const mesPassages = coffre.liste('passage').filter(p => p.carnet === monCarnet());
   const verts = feux.filter(f => avancementCritere(f, mesPassages, coffre.trouver).atteint).length;
   const debut = Number(lire(c, 'debut', 0));
-  return h('button.carte-ocre.carte-bloc', { on: { click: () => ficheDuBloc(racine, c.id, ici) } },
-    h('span.ligne-titre', h('b.titre-ocre', G.blocTitre(numeroBloc(c), String(lire(c, 'titre', '')))), h('span.badge', e.avant ? G.aVenirBloc : e.fini ? G.fini : `S${e.semaine + 1}/${e.semaines}`)),
-    h('span.petit', [`${date(debut, { day: 'numeric', month: 'short' })} → ${date(finDe(c) - JOUR, { day: 'numeric', month: 'short' })}`, G.seancesSur(e.faites, e.total), feux.length ? G.feuxVerts(verts, feux.length) : ''].filter(Boolean).join(' · ') + ' ›'),
+  const pleine = o.genre === 'encours';
+  const badge = o.genre === 'encours' ? `S${e.semaine + 1}/${e.semaines}` : o.genre === 'passe' ? G.fini : G.aVenirBloc;
+  return h('section.carte-ocre.carte-bloc', { class: pleine ? '' : 'pale' },
+    h('div.ligne-titre',
+      h('button.zone-bloc', { on: { click: () => ficheDuBloc(racine, c.id, ici) } },
+        h('span.ligne-titre', h('b.titre-ocre', nomBloc(c, o.genre)), h('span.badge', badge)),
+        h('span.petit', [`${date(debut, { day: 'numeric', month: 'short' })} → ${date(finDe(c) - JOUR, { day: 'numeric', month: 'short' })}`, G.seancesSur(e.faites, e.total), feux.length ? G.feuxVerts(verts, feux.length) : ''].filter(Boolean).join(' · ') + ' ›')),
+      h('button.plier', { 'aria-expanded': String(o.ouvert), 'aria-label': o.ouvert ? G.plier : G.deplier, on: { click: o.basculer } }, o.ouvert ? '▾' : '▸')),
     h('span.jauge-blanche', h('span', { style: `width:${e.total ? Math.round(e.faites / e.total * 100) : 0}%` })));
 }
 
@@ -383,23 +465,69 @@ function vueMois(racine, ici, d) {
   const auj = new Date(); auj.setHours(0, 0, 0, 0);
   if (!etat.jour) etat.jour = etat.mois === 0 ? auj.getTime() : debut;
   const premierLundi = lundi(debut);
+  const habituels = joursDe(proprietaire()).jours.map(x => x.length > 0);
+  const o = objectifActif();
+  const jalons = o ? jalonsDe(o).map(j => ({ t: Number(lire(j, 'date', 0)), titre: String(lire(j, 'titre', '')) })).filter(j => j.t) : [];
+  /** @type {Element|undefined} */
+  const aDeplacer = etat.deplacer ? coffre.trouver(etat.deplacer) : undefined;
+  /** @param {number} jt */
+  const deposer = (jt) => {
+    const p = aDeplacer;
+    if (!p) return;
+    const ancien = Number(lire(p, 'jour', 0));
+    const nouveau = jt + (ancien - new Date(ancien).setHours(0, 0, 0, 0));
+    etat.deplacer = '';
+    if (lundi(ancien) === lundi(nouveau) && new Date(ancien).toDateString() === new Date(nouveau).toDateString()) { ici(); return; }
+    panneau(G.deplacerQ, fermer => [
+      h('p', G.deplacerVers(String(lire(p, 'titre', '')) || nomAct(String(lire(p, 'activite', 'bloc'))), date(nouveau, { weekday: 'long', day: 'numeric', month: 'long' }))),
+      h('div.rangee',
+        h('button.btn', { on: { click: () => { fermer(); ici(); } } }, T.cycle.annuler),
+        h('button.btn.principal', { on: { click: async () => { fermer(); await changer(p, { jour: nouveau }); etat.jour = jt; ici(); } } }, G.deplacerBtn))]);
+  };
   const lignes = [];
+  let phaseAvant = '';
   for (let l = premierLundi; l < fin; l += 7 * JOUR) {
     const lu = lundi(l + JOUR);
     const b = blocDeLaSemaine(lu);
+    const ph = b?.phase ?? '';
+    if (ph && ph !== phaseAvant) lignes.push(h('div.ligne-phase', { class: ph }, G.phaseLigne(phaseNom(ph))));
+    phaseAvant = ph;
+    const finSem = lu + 7 * JOUR;
+    const nbFaites = d.faites.filter(s => { const x = Number(lire(s, 'debut', 0)); return x >= lu && x < finSem; }).length;
+    const nbPrevues = d.ps.filter(x => { const y = Number(lire(x, 'jour', 0)); return y >= lu && y < finSem; }).length;
     lignes.push(h('div.ligne-cal',
-      h('span.num-semaine', h('span.bande', { class: b?.phase ?? '' }), String(numeroSemaine(lu))),
+      h('span.num-semaine', h('span.bande', { class: ph }), h('span.num', `S${numeroSemaine(lu)}`)),
       ...Array.from({ length: 7 }, (_, i) => {
         const t = new Date(lu + i * JOUR + 2 * 3600 * 1000); t.setHours(0, 0, 0, 0);
         const jt = t.getTime();
         if (jt < debut || jt >= fin) return h('span.jour-mois.hors');
         const f = d.faites.filter(s => { const x = Number(lire(s, 'debut', 0)); return x >= jt && x < jt + JOUR; });
         const p = d.ps.filter(x => { const y = Number(lire(x, 'jour', 0)); const st = statut(x, d.toutes); return y >= jt && y < jt + JOUR && st !== 'faite'; });
-        return h('button.jour-mois', { class: `${jt === auj.getTime() ? 'aujourdhui' : ''} ${jt === etat.jour ? 'choisi' : ''}`, on: { click: () => { etat.jour = jt; ici(); } } },
+        const jal = jalons.find(j => j.t >= jt && j.t < jt + JOUR);
+        const deplacable = p.find(x => statut(x, d.toutes) !== 'sautee');
+        let appui = 0;
+        return h('button.jour-mois', {
+          class: [jt === auj.getTime() ? 'aujourdhui' : '', jt === etat.jour ? 'choisi' : '', habituels[i] ? 'habituel' : '', aDeplacer && jt !== etat.jour ? 'cible' : '', etat.deplacer && deplacable?.id === etat.deplacer ? 'en-deplacement' : ''].filter(Boolean).join(' '),
+          'aria-label': date(jt, { weekday: 'long', day: 'numeric', month: 'long' }),
+          on: {
+            pointerdown: () => { if (deplacable) appui = window.setTimeout(() => { appui = -1; etat.deplacer = deplacable.id; etat.jour = jt; message(G.toucheArrivee); ici(); }, 600); },
+            pointerup: () => { if (appui > 0) clearTimeout(appui); },
+            pointerleave: () => { if (appui > 0) clearTimeout(appui); },
+            contextmenu: (/** @type {Event} */ e) => e.preventDefault(),
+            click: () => { if (appui === -1) { appui = 0; return; } if (aDeplacer) { deposer(jt); return; } etat.jour = jt; ici(); }
+          } },
           h('b', String(t.getDate())),
+          jal && h('span.drapeau-jalon', { 'aria-label': jal.titre }, picto('M5 21V4h11l-2 4 2 4H5', { taille: 11, plein: true, trait: 1.5 })),
           h('span.points-jour', ...f.map(s => h('span', { class: `${String(lire(s, 'activite', ''))} fait` })), ...p.map(x => h('span', { class: `${String(lire(x, 'activite', ''))} ${statut(x, d.toutes) === 'sautee' ? 'saute' : 'prevu'}` }))));
-      })));
+      }),
+      h('span.faites-prevues', nbPrevues || nbFaites ? `${nbFaites}/${Math.max(nbPrevues, nbFaites)}` : '')));
   }
+  const L = G.legende;
+  const legende = h('div.legende-mois',
+    ...['bloc', 'voie', 'maison', 'course'].map(a => h('span', h('span.point', { class: `${a} fait` }), nomAct(a))),
+    h('span', h('span.point.prevu'), L.prevue), h('span', h('span.point.saute'), L.sautee),
+    h('span', h('span.carre-habituel'), L.habituel), h('span', picto('M5 21V4h11l-2 4 2 4H5', { taille: 11, plein: true, trait: 1.5 }), L.jalon),
+    h('span', h('b', '2/3'), L.faitesPrevues));
   const choisies = d.lignesEntre(etat.jour, etat.jour + JOUR);
   const passe = etat.jour < auj.getTime() + JOUR;
   return [
@@ -409,8 +537,10 @@ function vueMois(racine, ici, d) {
       h('button.btn.tonal.petit-btn', { on: { click: () => { etat.mois = 0; etat.jour = 0; ici(); } } }, G.aujourdhui),
       h('button.btn.petit-btn', { 'aria-label': G.moisSuiv, on: { click: () => { etat.mois++; etat.jour = 0; ici(); } } }, '›')),
     h('section.carte.cal-mois',
-      h('div.ligne-cal.entete-cal', h('span'), ...T.aujourdhui.jours.map(x => h('span', x))),
-      ...lignes),
+      legende,
+      h('div.ligne-cal.entete-cal', h('span'), ...T.aujourdhui.jours.map((x, i) => h('span', { class: habituels[i] ? 'habituel' : '' }, x)), h('span')),
+      ...lignes,
+      h('span.petit', aDeplacer ? G.toucheArrivee : G.appuiLong)),
     h('span.etiquette', date(etat.jour, { weekday: 'long', day: 'numeric', month: 'long' })),
     ...(choisies.length ? choisies : [h('div.carte', h('span.petit', G.jourVide),
       h('button.btn.tonal', { on: { click: () => passe ? nouvelleSeancePassee(racine, ici) : editeurPrevue(racine, ici, null, id => seancePassee(racine, id, ici)) } }, passe ? T.journal.plusSeancePassee : T.plan.plusPrevue))])
@@ -493,7 +623,7 @@ export function ficheDuBloc(racine, id, retour) {
   /** @type {Record<string, string>} */
   const jours = lire(c, 'jours', {});
   const C = T.cycle;
-  const options = () => panneau(G.blocTitre(numeroBloc(c), ''), fermer => [h('div.lignes',
+  const options = () => panneau(nomBloc(c, genreBloc(c)), fermer => [h('div.lignes',
     h('button.ligne', { on: { click: () => { fermer(); assistant(racine, ici, ici, c); } } }, h('span.lib', G.modifierBloc, h('span.petit', G.modifierBlocAide)), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); enregistrerModele(c, ici); } } }, h('span.lib', C.enregistrerModele), h('span.val', '›')),
     !e.fini && h('button.ligne', { on: { click: async () => {
@@ -514,10 +644,10 @@ export function ficheDuBloc(racine, id, retour) {
     return G.parSemaine(k + 1, duL.filter(p => statut(p, toutes) === 'faite').length, duL.length);
   });
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', G.blocN(numeroBloc(c))), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', G.blocs.replace(/s$/, '')), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
       h('section.carte-ocre.carte-bloc',
-        h('b.titre-ocre', { style: 'font-size:22px' }, G.blocTitre(numeroBloc(c), String(lire(c, 'titre', '')))),
+        h('b.titre-ocre', { style: 'font-size:22px' }, nomBloc(c, genreBloc(c))),
         h('span.petit', `${date(debut, { day: 'numeric', month: 'short' })} → ${date(finDe(c) - JOUR, { day: 'numeric', month: 'short' })} · S${e.semaine + 1}/${e.semaines} · ${e.avant ? G.aVenirBloc : e.fini ? G.fini : G.enCoursBloc}`),
         h('span', { style: 'display:flex;align-items:center;gap:8px' }, h('span.jauge-blanche', { style: 'flex:1' }, h('span', { style: `width:${e.total ? Math.round(e.faites / e.total * 100) : 0}%` })), h('b', { style: 'font-size:13px' }, G.seancesSur(e.faites, e.total)))),
       carteT('var(--ok)', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', G.objectifBloc, feux.length ? G.feuxVerts(av.filter(a => a.atteint).length, feux.length) : '',

@@ -3,9 +3,9 @@
 // ▶ est la seule entrée pour commencer une séance ; pendant une séance, il montre
 // le chrono et y ramène. Le ⋯ en haut d'une page = les options de cette page.
 
-import { h, afficher, picto, PICTOS } from './dom.js';
+import { h, afficher, picto, PICTOS, amenerEnHaut } from './dom.js';
 import { T } from '../textes.js';
-import { ongletProgramme, montrerSemaine, semaineCible, replierAujourdhui } from './seances.js';
+import { ongletProgramme, montrerSemaine, semaineCible, aDefiler, replierAujourdhui } from './seances.js';
 import { ongletProgres } from './progres.js';
 import { ongletProfil } from './profil.js';
 import { ongletOutils } from './outils.js';
@@ -67,11 +67,12 @@ export function afficherPrincipal(racine, onglet = 'programme', actions) {
       bouton('programme', T.onglets.programme, PICTOS.seances),
       bouton('outils', T.onglets.outils, ICO.outils))));
 
-  // Programme s'ouvre sur la semaine en cours (ou sur la semaine demandée par Évolution).
+  // Programme s'ouvre en haut (remarque du 14/12) ; sur la semaine demandée par Évolution ;
+  // et ce qu'on vient de déplier remonte en haut de l'écran.
   if (onglet === 'programme') {
     const cible = semaineCible();
-    const el = document.getElementById(cible ? `semaine-${cible}` : 'cette-semaine');
-    const passe = document.querySelector('.semaine-fil.passee');
-    if (el && (cible || passe)) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 150);
+    const d = aDefiler();
+    const el = document.getElementById(cible ? `semaine-${cible}` : d);
+    if (el && (cible || d)) amenerEnHaut(el);
   }
 }

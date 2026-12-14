@@ -2,8 +2,8 @@
 // détail » (niveau, semaines, corps, historique mois · année). Pas de mesures
 // en v0.3 (Q20 = C). Les calculs sont dans noyau/progres.js.
 
-import { h, afficher, picto, PICTOS } from './dom.js';
-import { bandeau } from './coach.js';
+import { h, afficher, picto, PICTOS, amenerEnHaut } from './dom.js';
+import { enteteCarnet } from './coach.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { monCarnet } from '../session.js';
@@ -23,8 +23,8 @@ import { montrerMois } from './seances.js';
 /** @typedef {{retour: () => void, journal: (lundi: number) => void, reglages?: () => void}} Nav */
 
 const G = T.progres;
-/** @type {{disc: Discipline, vue: 'mois'|'annee', mois: number, annee: number, periode: number, semaineChoisie: number, parTemps: boolean}} */
-const etat = { disc: 'bloc', vue: 'mois', mois: 0, annee: new Date().getFullYear(), periode: 8, semaineChoisie: 0, parTemps: false };
+/** @type {{disc: Discipline, annee: number, moisChoisi: number, periode: number, semaineChoisie: number, parTemps: boolean, ouverts: Set<string>, defiler: string}} */
+const etat = { defiler: '', disc: 'bloc', annee: new Date().getFullYear(), moisChoisi: 0, periode: 8, semaineChoisie: 0, parTemps: false, ouverts: new Set() };
 /** Navigation vers Programme › Mois (Q93), fixée par l'onglet. */
 const nav0 = /** @type {{programmeMois?: (l: number) => void}} */ ({});
 
@@ -90,21 +90,20 @@ export function ongletProgres(racine, nav) {
   const m = bilanPeriode(seances, passages, coffre.trouver, debutMois.getTime(), Infinity, null);
   const mp = bilanPeriode(seances, passages, coffre.trouver, avant.getTime(), memePeriode(avant, new Date().getDate()), null);
   return [
-    h('header.entete', h('h1.grand', G.titre)),
+    enteteCarnet(racine, ici, G.titre),
     h('div.contenu',
-      bandeau(racine, ici),
       carteObjectifEvolution(racine, ici),
       h('div.grille-tuiles',
         grandeTuile({ teinte: 'var(--t-niveau)', ico: ICO_NIV, titre: G.niveauCourt, nom: 'niveau',
           grand: premier?.n ? `${T.seance.activites[premier.d]} ${premier.n}` : G.aucun,
           sous: [premier?.depuis ? G.depuis(date(premier.depuis, { day: 'numeric', month: 'short' })) : '', ...niv.slice(1).filter(x => x.n).map(x => `${T.seance.activites[x.d]} ${x.n}`)].filter(Boolean).join(' · '),
           onclick: () => { if (premier) etat.disc = premier.d; detailNiveau(racine, ici); } }),
-        grandeTuile({ teinte: 'var(--t-semaine)', ico: ICO_SEM, titre: G.semaineCourt, plein: true, nom: 'semaine', grand: G.nSeances(cette.nb),
+        grandeTuile({ teinte: 'var(--t-semaine)', ico: ICO_SEM, titre: G.semaineCourt, nom: 'semaine', grand: G.nSeances(cette.nb),
           sous: `${hm(cette.total)}${st.moyenneNb !== null ? ' · ' + G.moyenneCourt(String(Math.round(st.moyenneNb * 10) / 10).replace('.', ',')) : ''}`, onclick: () => detailSemaines(racine, nav) }),
         grandeTuile({ teinte: 'var(--t-corps)', ico: ICO_CORPS, titre: G.corpsCourt, nom: 'corps', grand: zones.length ? G.nDouleurs(zones.length) : G.rienASignaler,
           sous: zones.length ? `${zones.slice(0, 2).map(z => nomZone(z.zone, z.cote).toLowerCase()).join(', ')}, ${G.cetteSemaineCourt}` : '', onclick: () => detailCorps(racine, ici) }),
         grandeTuile({ teinte: 'var(--t-histo)', ico: ICO_HISTO, titre: G.historique, nom: 'historique', grand: `${majuscule(date(debutMois.getTime(), { month: 'long' }))} · ${m.seances}`,
-          sous: G.parRapport(ecart(m.seances, mp.seances), date(avant.getTime(), { month: 'long' })), onclick: () => { etat.vue = 'mois'; etat.mois = 0; historique(racine, ici); } })))
+          sous: G.parRapport(ecart(m.seances, mp.seances), date(avant.getTime(), { month: 'long' })), onclick: () => { etat.annee = new Date().getFullYear(); etat.moisChoisi = debutMois.getTime(); historique(racine, ici); } })))
   ];
 }
 
@@ -194,54 +193,93 @@ function courbe(vals, coul, etiquettes, fond) {
   return svg;
 }
 
-/** Détail du niveau (Q84 à Q86). @param {HTMLElement} racine @param {() => void} retour */
+/**
+ * Carte repliable d'Évolution (remarques du 14/12) : titre et résumé d'une ligne ; dépliée, son contenu.
+ * @param {string} cle @param {string} t @param {string} ico @param {string} titre @param {string} resume
+ * @param {() => Array<HTMLElement|SVGElement|false|null|undefined|string>} corps @param {() => void} ici
+ */
+function cartePliable(cle, t, ico, titre, resume, corps, ici) {
+  const ouvert = etat.ouverts.has(cle);
+  const basculer = () => { if (ouvert) etat.ouverts.delete(cle); else etat.ouverts.add(cle); etat.defiler = ouvert ? '' : cle; ici(); };
+  return h('section.carte-t.pliable', { style: `--t:${t}`, 'data-cle': cle },
+    h('button.tete-t', { 'aria-expanded': String(ouvert), on: { click: basculer } }, h('span.rond', picto(ico, { taille: 17 })), h('b', titre), h('span.droite', ouvert ? '▴' : '▾')),
+    !ouvert && resume && h('span.petit.resume-pli', resume),
+    ouvert && h('div.corps-t', ...corps()));
+}
+
+/**
+ * Détail du niveau (remarques du 14/12) : période en haut ; deux tuiles Niveau bloc · Niveau voie ;
+ * Inclinaison et Causes d'échec repliées avec un résumé (bloc et voie ensemble) ;
+ * puis Bloc · Voie pour la Pyramide et le Niveau par mois, repliés.
+ * @param {HTMLElement} racine @param {() => void} retour
+ */
 export function detailNiveau(racine, retour) {
   const d = etat.disc;
   const { passages, profil } = donnees();
-  const v = versSuivant(d, passages, coffre.trouver);
   /** @type {Record<string, string>} */
   const depart = profil ? lire(profil, 'niveauDepart', {}) : {};
   const de = Date.now() - etat.periode * 7 * JOUR, a = Infinity;
-  const cotes = parCote(d, passages, coffre.trouver, de, a);
-  const incl = parInclinaison(d, passages, coffre.trouver, de, a);
-  const cs = Object.entries(causes(d, passages, coffre.trouver, de, a)).filter(([k]) => k).sort((x, y) => y[1] - x[1]).slice(0, 3);
   const ici = () => detailNiveau(racine, retour);
-  const chiffre = v.niveau ?? depart[d] ?? '';
   const o = objectifActif();
   const jalon = o ? etatJalons(jalonsDe(o), passages, coffre.trouver).find(x => x.enCours) : undefined;
   const bc = blocCourant();
   /** @type {import('../noyau/plan.js').Critere[]} */
   const feux = bc ? lire(bc, 'feux', []) : [];
   const seuil = feux.find(f => f.reussite)?.reussite ?? 50;
-  const an = annee(new Date().getFullYear(), d, donnees().seances, passages, coffre.trouver);
+  const DISCS = /** @type {const} */ (['bloc', 'voie']);
+
+  const tuileNiveau = (/** @type {'bloc'|'voie'} */ x) => {
+    const v = versSuivant(x, passages, coffre.trouver);
+    const chiffre = v.niveau ?? depart[x] ?? '';
+    return h('section.tuile-niveau', { class: x },
+      h('span.petit', G.niveauDe(T.seance.activites[x])),
+      h('b.grand-chiffre', chiffre || '—'),
+      h('span.petit', v.niveau && v.depuis ? G.depuis(date(v.depuis, { day: 'numeric', month: 'short' })) : (chiffre ? G.depart : G.aucun)),
+      v.suivant && h('span.vers', G.versCourt(v.suivant, v.blocs, v.requis)),
+      v.suivant && h('span.jauge', h('span', { class: x, style: `width:${Math.round(v.blocs / Math.max(1, v.requis) * 100)}%` })));
+  };
+
+  // inclinaison : bloc et voie ensemble
+  const incl = DISCS.map(x => ({ x, i: parInclinaison(x, passages, coffre.trouver, de, a) }));
+  /** @type {Record<string, {ok: number, total: number}>} */
+  const inclTout = {};
+  for (const { i } of incl) for (const [k, v] of Object.entries(i)) { inclTout[k] ??= { ok: 0, total: 0 }; inclTout[k].ok += v.ok; inclTout[k].total += v.total; }
+  const tauxIncl = Object.entries(INCLINAISONS).filter(([k]) => inclTout[k]?.total).map(([k, i]) => ({ nom: i.nom, pc: Math.round(inclTout[k].ok / inclTout[k].total * 100) })).sort((x, y) => y.pc - x.pc);
+  const resumeIncl = tauxIncl.length ? G.resumeIncl(tauxIncl[0] ? `${tauxIncl[0].nom.toLowerCase()} ${tauxIncl[0].pc} %` : '', tauxIncl.length > 1 ? `${tauxIncl[tauxIncl.length - 1].nom.toLowerCase()} ${tauxIncl[tauxIncl.length - 1].pc} %` : '') : G.rienPeriode;
+  // causes d'échec : bloc et voie ensemble
+  /** @type {Record<string, number>} */
+  const csTout = {};
+  for (const x of DISCS) for (const [k, n] of Object.entries(causes(x, passages, coffre.trouver, de, a))) if (k) csTout[k] = (csTout[k] ?? 0) + n;
+  const cs = Object.entries(csTout).sort((x, y) => y[1] - x[1]).slice(0, 3);
+  const resumeCauses = cs.length ? cs.map(([k, n]) => `${lib(T.bilan.causes, k).toLowerCase()} ${n}`).join(' · ') : G.rienPeriode;
+
+  const cotes = parCote(d, passages, coffre.trouver, de, a);
   const maxC = Math.max(1, ...cotes.map(c => c.essayes));
+  const an = annee(new Date().getFullYear(), d, donnees().seances, passages, coffre.trouver);
+  const sommet = [...cotes].reverse().find(c => c.reussis);
+
   afficher(racine, ecran(G.niveau, retour,
-    segDisc(ici),
-    o && h('span.petit', G.rappelObjectif(String(lire(o, 'titre', '')), jalon ? String(lire(jalon.jalon, 'titre', '')) : '')),
-    carteT('var(--t-niveau)', ICO_NIV, G.niveau, '',
-      h('span', { style: 'display:flex;align-items:baseline;gap:10px' }, h('b.grand-chiffre', { style: 'font-size:40px' }, chiffre || '—'),
-        h('span.petit', v.niveau && v.depuis ? G.depuis(date(v.depuis, { day: 'numeric', month: 'long' })) : (chiffre ? G.depart : G.aucun))),
-      h('span', { style: 'font-size:14px' }, h('b', v.niveau ? (v.suivant ? G.vers(v.suivant, v.blocs, v.requis, d) : G.sommet) : G.pourUnNiveau(v.blocs, v.requis, d))),
-      h('span.jauge', h('span', { class: d, style: `width:${Math.round(v.blocs / Math.max(1, v.requis) * 100)}%` })),
-      h('span.petit', G.regle(v.requis, d))),
     segPeriode(etat.periode, n => { etat.periode = n; ici(); }),
-    carteT('var(--t-histo)', ICO_NIV, G.pyramide, G.reussisEssayes,
-      ...(cotes.length ? [...cotes].reverse().map(c => barreH(c.eq, c.reussis, c.essayes, maxC, `var(--${d})`)) : [h('span.petit', G.rienPeriode)])),
-    carteT('var(--t-niveau)', 'M5 20L19 4M5 20h6', G.parInclCourt, G.reussite,
-      ...(Object.keys(incl).length ? Object.entries(INCLINAISONS).filter(([k]) => incl[k]).map(([k, i]) => {
-        const x = incl[k], pc = Math.round(x.ok / x.total * 100);
-        return barreH(i.nom, pc, 100, 100, pc >= seuil ? 'var(--ok)' : 'var(--ocre)', `${pc} %`);
-      }).concat([h('span.petit', G.vertQuand(seuil))]) : [h('span.petit', G.rienPeriode)])),
-    carteT('var(--t-histo)', ICO_NIV, G.niveauParMois, String(new Date().getFullYear()),
-      (() => {
-        const echelle = [...new Set(an.map(m => m.niveau).filter(Boolean))];
-        if (!echelle.length) return h('span.petit', G.rien);
-        const rang = (/** @type {string|null} */ n) => n ? echelle.indexOf(n) + 1 : null;
-        return h('div', courbe(an.map(m => m.avenir ? null : rang(m.niveau)), `var(--${d})`, an.map(m => 'JFMAMJJASOND'[m.mois])),
-          h('span.petit', an.filter(m => m.niveau).map(m => `${'JFMAMJJASOND'[m.mois]} ${m.niveau}`).join(' · ')));
-      })()),
-    carteT('var(--t-corps)', ICO_CORPS, G.causesCourt, G.troisPremieres,
-      ...(cs.length ? cs.map(([k, n]) => barreH(lib(T.bilan.causes, k), n, n, cs[0][1], 'var(--t-corps)', String(n))) : [h('span.petit', G.rienPeriode)]))));
+    o && h('span.petit', G.rappelObjectif(String(lire(o, 'titre', '')), jalon ? String(lire(jalon.jalon, 'titre', '')) : '')),
+    h('div.grille-tuiles', tuileNiveau('bloc'), tuileNiveau('voie')),
+    cartePliable('incl', 'var(--t-niveau)', 'M5 20L19 4M5 20h6', G.parInclCourt, resumeIncl, () => tauxIncl.length
+      ? [...Object.entries(INCLINAISONS).filter(([k]) => inclTout[k]?.total).map(([k, i]) => { const pc = Math.round(inclTout[k].ok / inclTout[k].total * 100); return barreH(i.nom, pc, 100, 100, pc >= seuil ? 'var(--ok)' : 'var(--ocre)', `${pc} %`); }), h('span.petit', G.vertQuand(seuil))]
+      : [h('span.petit', G.rienPeriode)], ici),
+    cartePliable('causes', 'var(--t-corps)', ICO_CORPS, G.causesCourt, resumeCauses, () => cs.length
+      ? cs.map(([k, n]) => barreH(lib(T.bilan.causes, k), n, n, cs[0][1], 'var(--t-corps)', String(n)))
+      : [h('span.petit', G.rienPeriode)], ici),
+    segDisc(ici),
+    cartePliable('pyramide', 'var(--t-histo)', ICO_NIV, G.pyramide, cotes.length ? `${cotes.reduce((n, c) => n + c.reussis, 0)}/${cotes.reduce((n, c) => n + c.essayes, 0)} ${G.reussisEssayes}${sommet ? ' · ' + sommet.eq : ''}` : G.rienPeriode,
+      () => cotes.length ? [...cotes].reverse().map(c => barreH(c.eq, c.reussis, c.essayes, maxC, `var(--${d})`)) : [h('span.petit', G.rienPeriode)], ici),
+    cartePliable('parmois', 'var(--t-histo)', ICO_NIV, G.niveauParMois, an.filter(m => m.niveau).map(m => `${'JFMAMJJASOND'[m.mois]} ${m.niveau}`).slice(-4).join(' · ') || G.rien, () => {
+      const echelle = [...new Set(an.map(m => m.niveau).filter(Boolean))];
+      if (!echelle.length) return [h('span.petit', G.rien)];
+      const rang = (/** @type {string|null} */ n) => n ? echelle.indexOf(n) + 1 : null;
+      return [courbe(an.map(m => m.avenir ? null : rang(m.niveau)), `var(--${d})`, an.map(m => 'JFMAMJJASOND'[m.mois])),
+        h('span.petit', an.filter(m => m.niveau).map(m => `${'JFMAMJJASOND'[m.mois]} ${m.niveau}`).join(' · '))];
+    }, ici),
+    h('span.petit', G.regle(versSuivant(d, passages, coffre.trouver).requis, d))));
+  if (etat.defiler) { const el = racine.querySelector(`[data-cle="${etat.defiler}"]`); etat.defiler = ''; if (el instanceof HTMLElement) amenerEnHaut(el); }
 }
 
 /** Détail de la semaine (Q87 à Q89). @param {HTMLElement} racine @param {Nav} nav */
@@ -310,74 +348,91 @@ export function detailCorps(racine, retour) {
       }) : [h('span', { style: 'font-size:15px;font-weight:700' }, G.rienASignaler)])),
     segPeriode(etat.periode, n => { etat.periode = n; ici(); }),
     carteT('var(--t-corps)', ICO_CORPS, G.parZone, G.foisMax,
-      ...(zones.length ? zones.map(z => barreH(nomZone(z.zone, z.cote), z.fois, z.fois, maxF, 'var(--t-corps)', `${z.fois} · max ${z.max}`)) : [h('span.petit', G.aucuneDouleur)])),
+      ...(zones.length ? zones.map(z => h('div.barre-h.fine', h('b.lib-h', nomZone(z.zone, z.cote)), h('span.piste', h('span.fond-h', { style: `width:${Math.max(4, z.fois / maxF * 100)}%;background:var(--t-corps)` }, h('span.plein-h', { style: 'width:100%;background:var(--t-corps)' }))), h('span.val-h', `${z.fois} · max ${z.max}`))) : [h('span.petit', G.aucuneDouleur)])),
     z0 && carteT('var(--t-corps)', ICO_NIV, G.auFil, nomZone(z0.zone, z0.cote).toLowerCase(),
       courbe(parSem, 'var(--t-corps)', ss.map((s, i) => ss.length > 12 ? '' : date(s.lundi, { day: 'numeric', month: 'numeric' })), charge.map(c => c / maxCharge * 10)),
       h('span.petit', G.fondCharge)),
     h('div.rappel', { style: 'flex-direction:row;align-items:center;gap:8px;padding:10px 14px;font-size:13px' }, picto(PICTOS.cadenas, { taille: 16, trait: 2.4 }), G.santeLongue)));
 }
 
-/** Historique (Q93 à Q95). @param {HTMLElement} racine @param {() => void} retour */
+/**
+ * Historique sur une seule page (remarques du 14/12) : année ‹ ›, calendrier de l'année aux lignes
+ * de mois touchables (mois en cours sur fond ocre, mois choisi encadré), barres Par mois
+ * (Séances · Temps, légende dans la carte). Un mois choisi : comparaison au mois d'avant,
+ * « Voir ce mois dans le calendrier › » et ses séances (la plus récente d'abord) ; un jour → sa séance.
+ * @param {HTMLElement} racine @param {() => void} retour
+ */
 export function historique(racine, retour) {
   const ici = () => historique(racine, retour);
   const { seances, passages } = donnees();
   const d = etat.disc;
-  const segVue = h('div.segments', { role: 'group', 'aria-label': G.historique },
-    ...(/** @type {const} */ ([['mois', G.mois], ['annee', G.annee]])).map(([v, l]) => h('button', { 'aria-pressed': String(etat.vue === v), on: { click: () => { etat.vue = v; ici(); } } }, l)));
-  /** @param {string} titre @param {string} lp @param {string} ls @param {() => void} prec @param {() => void} suiv @param {boolean} suivPossible */
-  const fleches = (titre, lp, ls, prec, suiv, suivPossible) => h('div', { style: 'display:flex;align-items:center;justify-content:space-between' },
-    h('button.btn.petit-btn', { 'aria-label': lp, on: { click: prec } }, '‹'), h('b', { style: 'font:800 19px/1.1 var(--chiffres)' }, titre),
-    h('button.btn.petit-btn', { 'aria-label': ls, disabled: !suivPossible, on: { click: suiv } }, '›'));
+  const maintenant = new Date();
+  const anneeEnCours = maintenant.getFullYear();
+  const moisEnCours = new Date(anneeEnCours, maintenant.getMonth(), 1).getTime();
+  const fleches = h('div', { style: 'display:flex;align-items:center;justify-content:space-between' },
+    h('button.btn.petit-btn', { 'aria-label': G.anneePrecedente, on: { click: () => { etat.annee--; etat.moisChoisi = 0; ici(); } } }, '‹'),
+    h('b', { style: 'font:800 22px/1.1 var(--chiffres)' }, String(etat.annee)),
+    h('button.btn.petit-btn', { 'aria-label': G.anneeSuivante, disabled: etat.annee >= anneeEnCours, on: { click: () => { etat.annee++; etat.moisChoisi = 0; ici(); } } }, '›'));
 
-  if (etat.vue === 'mois') {
-    const base = new Date(); base.setDate(1); base.setHours(0, 0, 0, 0); base.setMonth(base.getMonth() + etat.mois);
-    const de = base.getTime();
-    const a = new Date(base.getFullYear(), base.getMonth() + 1, 1).getTime();
-    const avant = new Date(base.getFullYear(), base.getMonth() - 1, 1).getTime();
-    const b = bilanPeriode(seances, passages, coffre.trouver, de, a, null);
-    const enCours = etat.mois === 0;
-    const jour = new Date().getDate();
-    const p = bilanPeriode(seances, passages, coffre.trouver, avant, enCours ? memePeriode(new Date(avant), jour) : de, null);
-    const moisAvant = date(avant, { month: 'long' });
-    afficher(racine, ecran(G.historique, retour,
-      segVue,
-      fleches(majuscule(date(de, { month: 'long', year: 'numeric' })), G.moisPrecedent, G.moisSuivant, () => { etat.mois--; ici(); }, () => { etat.mois++; ici(); }, etat.mois < 0),
-      carteT('var(--t-histo)', ICO_HISTO, G.compareA(moisAvant), enCours ? G.memePeriode : '',
-        ligne(G.seances, `${b.seances} · ${ecart(b.seances, p.seances)}`),
-        ligne(G.temps, `${hm(b.temps)} · ${ecart(b.temps, p.temps, hm)}`),
-        ligne(G.passages, `${b.passages} · ${ecart(b.passages, p.passages)}`),
-        ligne(G.reussisCourt, `${b.ok} · ${ecart(b.ok, p.ok)}`),
-        ligne(G.meilleur, b.meilleur ? b.meilleur.eq : G.aucunReussi)),
-      h('button.carte-lien', { on: { click: () => { const l = lundi(de + 3 * JOUR); montrerMois(etat.mois); nav0.programmeMois?.(l); } } }, h('b', { style: 'flex:1' }, G.voirCalendrier), h('span.fleche', '›'))));
-    return;
-  }
-
-  // année (Q94, Q95)
   const an = annee(etat.annee, d, seances, passages, coffre.trouver);
-  const debutAn = new Date(etat.annee, 0, 1).getTime();
-  const anneeEnCours = new Date().getFullYear();
   const fins = seances.filter(s => lire(s, 'fin', 0));
   const moisL = Array.from({ length: 12 }, (_, m) => {
     const d0 = new Date(etat.annee, m, 1).getTime(), d1 = new Date(etat.annee, m + 1, 1).getTime();
     const nb = new Date(etat.annee, m + 1, 0).getDate();
     const ss = fins.filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= d0 && t < d1; });
     const temps = ss.reduce((n, s) => n + duree(s), 0);
-    return { m, d0, nb, ss, temps, par: Object.fromEntries(ACTIVITES.map(a => [a, ss.filter(s => lire(s, 'activite') === a).length])) };
-  });
+    return { m, d0, d1, nb, ss, temps, par: Object.fromEntries(ACTIVITES.map(a => [a, ss.filter(s => lire(s, 'activite') === a).length])) };
+  }).filter(x => x.d0 <= moisEnCours || etat.annee < anneeEnCours);
   const maxS = Math.max(1, ...moisL.map(x => etat.parTemps ? x.temps : x.ss.length));
-  void debutAn;
+  const choisi = moisL.find(x => x.d0 === etat.moisChoisi);
+  const choisir = (/** @type {number} */ d0) => { etat.moisChoisi = etat.moisChoisi === d0 ? 0 : d0; ici(); };
+  const ouvrir = (/** @type {string} */ id) => seancePassee(racine, id, ici);
+
+  /** @type {Array<HTMLElement|false>} */
+  let detail = [];
+  if (choisi) {
+    const avant = new Date(etat.annee, choisi.m - 1, 1);
+    const enCours = choisi.d0 === moisEnCours;
+    const b = bilanPeriode(seances, passages, coffre.trouver, choisi.d0, choisi.d1, null);
+    const p = bilanPeriode(seances, passages, coffre.trouver, avant.getTime(), enCours ? memePeriode(avant, maintenant.getDate()) : choisi.d0, null);
+    const nomMois = date(choisi.d0, { month: 'long' });
+    detail = [
+      carteT('var(--t-histo)', ICO_HISTO, `${majuscule(nomMois)} · ${G.compareA(date(avant.getTime(), { month: 'long' })).toLowerCase()}`, enCours ? G.memePeriode : '',
+        ligne(G.temps, `${hm(b.temps)} · ${ecart(b.temps, p.temps, hm)}`),
+        ligne(G.passages, `${b.passages} · ${ecart(b.passages, p.passages)}`),
+        ligne(G.reussisCourt, `${b.ok} · ${ecart(b.ok, p.ok)}`),
+        ligne(G.coteMax, b.meilleur ? b.meilleur.eq : G.aucunReussi)),
+      h('button.carte-lien', { on: { click: () => { const l = lundi(choisi.d0 + 3 * JOUR); montrerMois(Math.round((choisi.d0 - moisEnCours) / (30.44 * JOUR))); nav0.programmeMois?.(l); } } }, h('b', { style: 'flex:1' }, G.voirMoisCalendrier), h('span.fleche', '›')),
+      h('span.etiquette', G.seancesDuMois(nomMois)),
+      choisi.ss.length ? h('div.lignes', ...[...choisi.ss].sort((x, y) => Number(lire(y, 'debut', 0)) - Number(lire(x, 'debut', 0))).map(s => {
+        const act = String(lire(s, 'activite', 'bloc'));
+        const salle = coffre.trouver(String(lire(s, 'salle', '')));
+        return h('button.ligne', { on: { click: () => ouvrir(s.id) } },
+          h('span.rond-initiale.fait', { class: act, 'aria-hidden': 'true' }, T.prog.lettres[/** @type {'bloc'} */ (act)] ?? ''),
+          h('span.lib', majuscule(date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric' })), h('span.petit', [T.seance.activites[/** @type {'bloc'} */ (act)], salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
+          h('span.val', `${hm(duree(s))} ›`));
+      })) : h('span.petit', G.aucuneSeanceMois)];
+  }
+
   afficher(racine, ecran(G.historique, retour,
-    segVue,
-    fleches(String(etat.annee), G.anneePrecedente, G.anneeSuivante, () => { etat.annee--; ici(); }, () => { etat.annee++; ici(); }, etat.annee < anneeEnCours),
-    carteT('var(--t-histo)', ICO_HISTO, G.calendrierAnnee, G.nJours(new Set(fins.filter(s => new Date(Number(lire(s, 'debut', 0))).getFullYear() === etat.annee).map(s => new Date(Number(lire(s, 'debut', 0))).toDateString())).size),
-      h('div.cal-annee', ...moisL.map(x => h('div.mois-annee', h('span.nom-mois', majuscule(date(x.d0, { month: 'short' }))),
-        h('span.cases', ...Array.from({ length: 31 }, (_, j) => { const s = j < x.nb ? x.ss.find(y => new Date(Number(lire(y, 'debut', 0))).getDate() === j + 1) : undefined; return h('span', { class: j >= x.nb ? 'hors' : s ? String(lire(s, 'activite', '')) : '' }); })))))),
+    fleches,
+    carteT('var(--t-histo)', ICO_HISTO, G.calendrierAnnee, G.nJours(new Set(moisL.flatMap(x => x.ss).map(s => new Date(Number(lire(s, 'debut', 0))).toDateString())).size),
+      h('div.cal-annee.touchable', ...moisL.map(x => h('div.mois-annee', { class: [x.d0 === moisEnCours ? 'en-cours' : '', x.d0 === etat.moisChoisi ? 'choisi' : ''].join(' ') },
+        h('button.nom-mois', { 'aria-pressed': String(x.d0 === etat.moisChoisi), on: { click: () => choisir(x.d0) } }, majuscule(date(x.d0, { month: 'short' }))),
+        h('span.cases', ...Array.from({ length: 31 }, (_, j) => {
+          const s = j < x.nb ? x.ss.find(y => new Date(Number(lire(y, 'debut', 0))).getDate() === j + 1) : undefined;
+          return s ? h('button', { class: String(lire(s, 'activite', '')), 'aria-label': date(Number(lire(s, 'debut', 0)), { weekday: 'long', day: 'numeric', month: 'long' }), on: { click: () => ouvrir(s.id) } })
+            : h('span', { class: j >= x.nb ? 'hors' : '' });
+        })),
+        h('button.fleche-mois', { 'aria-label': majuscule(date(x.d0, { month: 'long' })), on: { click: () => choisir(x.d0) } }, '›')))),
+      h('span.petit', G.toucheMois)),
+    ...detail,
     carteT('var(--t-histo)', ICO_NIV, G.parMoisCourt, '',
       h('div.segments', h('button', { 'aria-pressed': String(!etat.parTemps), on: { click: () => { etat.parTemps = false; ici(); } } }, G.seances), h('button', { 'aria-pressed': String(etat.parTemps), on: { click: () => { etat.parTemps = true; ici(); } } }, G.temps)),
-      h('div.barres-annee', ...moisL.map(x => h('span.col-annee',
+      h('div.barres-annee', ...moisL.map(x => h('button.col-annee', { class: x.d0 === etat.moisChoisi ? 'choisie' : '', 'aria-label': majuscule(date(x.d0, { month: 'long' })), on: { click: () => choisir(x.d0) } },
         h('span.pile', { style: 'height:90px' }, ...ACTIVITES.filter(a => x.par[a]).map(a => h('span', { class: a, style: `height:${Math.max(3, (etat.parTemps ? x.ss.filter(s => lire(s, 'activite') === a).reduce((n, s) => n + duree(s), 0) : x.par[a]) / maxS * 86)}px` }))),
         h('span.etiquette-sem', 'JFMAMJJASOND'[x.m]),
         h('span.niv-mois', an[x.m].niveau ?? '')))),
-      h('span.petit', G.niveauSous(T.seance.activites[d]))),
-    segDisc(ici)));
+      legende(),
+      h('span.petit', G.niveauSous(T.seance.activites[d])))));
 }

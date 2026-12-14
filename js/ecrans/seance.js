@@ -4,6 +4,7 @@
 // « + cote sans bloc », ressenti 5 s après ✓, chrono avec pause, minuteur de
 // repos, douleur, fin de séance → bilan. Jamais de message après un passage.
 
+import { ICO } from './tuiles.js';
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -197,12 +198,15 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   // chrono, repos
   const affChrono = h('span.chrono', { 'aria-live': 'off' }, chrono(duree(seance)));
   const finRepos = Number(sessionStorage.getItem('repos-' + id) || 0);
-  const affRepos = h('span.repos');
+  // Remarque du 14/12 : le compte à rebours s'affiche dans le bouton Repos ; « Repos » en grand quand il ne tourne pas
+  const libRepos = h('span.lib-repos', X.reposBtn);
+  const affRepos = h('b.temps-repos');
+  const btnRepos = h('button.btn.blanc.btn-repos', { on: { click: () => repos() } }, libRepos, affRepos);
   const tic = () => {
     affChrono.textContent = chrono(duree(seance));
     const reste = finRepos - Date.now();
-    if (finRepos && reste > 0) affRepos.textContent = X.reposReste(chrono(reste));
-    else if (finRepos && reste <= 0 && affRepos.textContent) { affRepos.textContent = ''; sessionStorage.removeItem('repos-' + id); vibrer(); }
+    if (finRepos && reste > 0) { affRepos.textContent = chrono(reste); btnRepos.classList.add('en-cours'); }
+    else if (finRepos && reste <= 0 && affRepos.textContent) { affRepos.textContent = ''; btnRepos.classList.remove('en-cours'); sessionStorage.removeItem('repos-' + id); vibrer(); }
   };
   tic();
   if (!enPause) minuterie = window.setInterval(tic, 1000);
@@ -312,7 +316,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     setTimeout(() => { if (racine.querySelector('.barre')) ici({}); }, 5000);
   } else {
     bas = h('div.bas.rangee',
-      h('button.btn.douleur', { on: { click: douleur } }, picto(PICTOS.douleur, { taille: 18, trait: 2.6 }), X.douleur),
+      h('button.btn.douleur', { on: { click: douleur } }, picto(ICO.eclair, { taille: 18, plein: true, trait: 1.5 }), X.douleur),
       h('button.btn.principal', { on: { click: async () => {
         clearInterval(minuterie);
         if (membres.length > 1) { for (const m of membres) await changer(m, { fin: Date.now() }); choisirCarnet(proprietaire()); bilansDuGroupe(racine, groupeId, nav); return; }
@@ -333,12 +337,13 @@ export function ecranSeance(racine, id, nav, vue = {}) {
             pointerdown: () => { appui = window.setTimeout(() => { appui = -1; panneau(nom, f2 => [h('button.btn.moyen', { on: { click: async () => { await changer(m, { fin: Date.now() }); f2(); message(X.ilPart(nom)); ecranSeance(racine, membres.find(x => x.id !== m.id)?.id ?? id, nav, { secteur: vue.secteur }); } } }, X.ilPartBtn(nom))]); }, 600); },
             pointerup: () => { if (appui > 0) clearTimeout(appui); },
             click: () => { if (appui === -1) { appui = 0; return; } clearInterval(minuterie); ecranSeance(racine, m.id, nav, { secteur: vue.secteur }); } } }, pastille(g, m.id === id), h('span', nom)); })),
+      membres.length > 1 && h('span.petit', { style: 'text-align:center' }, T.coach.appuiLongIlPart),
       h('section.carte-chrono', { class: act },
-        h('div', { style: 'display:flex;flex-direction:column;flex:1' }, affChrono, enPause ? h('span.petit', { style: 'font-weight:700' }, X.enPause) : affRepos,
+        h('div', { style: 'display:flex;flex-direction:column;flex:1;justify-content:center' }, affChrono, enPause && h('span.petit', { style: 'font-weight:700' }, X.enPause),
           act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? ''))),
         h('div.boutons-chrono',
           h('button.btn.contour-blanc', { on: { click: pause } }, enPause ? X.reprendre : X.pause),
-          h('button.btn.blanc', { on: { click: repos } }, X.reposBtn))),
+          btnRepos)),
       ligneAFaire(seance, () => ici({})),
       grimpe && fil,
       grimpe && secteurs.length > 0 && h('div.segments', { role: 'group', 'aria-label': T.salles.secteurs },

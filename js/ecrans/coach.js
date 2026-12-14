@@ -52,23 +52,29 @@ export function pastille(g, plein = false) {
 }
 
 /**
- * Bandeau du coach (D11) : quel carnet est ouvert, ce que le grimpeur partage en
- * santé, « Changer ▾ ». Rien pour un grimpeur sans coach.
- * @param {HTMLElement} racine @param {() => void} revenir
+ * En-tête de Programme et d'Évolution (remarque du 14/12, remplace le bandeau) : chez un coach,
+ * son initiale en haut à gauche ouvre « Quel carnet ? » ; dans le carnet d'un grimpeur, la barre
+ * prend sa couleur et affiche « Carnet de Léa » sous le titre.
+ * @param {HTMLElement} racine @param {() => void} revenir @param {string} titre @param {(() => void)|null} [menu]
  */
-export function bandeau(racine, revenir) {
-  if (!estCoach()) return null;
+export function enteteCarnet(racine, revenir, titre, menu) {
+  const coach = estCoach();
   const c = monCarnet();
-  const g = c === proprietaire() ? undefined : grimpeurDe(c);
-  const l = g ? lienVers(c) : undefined;
+  const g = coach && c !== proprietaire() ? grimpeurDe(c) : undefined;
+  return h('header.entete', { class: g ? `groupe g${Number(lire(g, 'couleur', 0)) % 8}` : '' },
+    coach ? h('button.icone.choix-carnet', { 'aria-label': K.choisirCarnet, on: { click: () => changerCarnet(racine, revenir) } }, initiale(g ? String(lire(g, 'prenom', '')) : monPrenom()), h('span', { 'aria-hidden': 'true', style: 'font-size:10px;margin-left:1px' }, '▾')) : null,
+    h('div.titre-entete', h('h1.grand', titre), g && h('span.sous-titre', K.carnetDe(String(lire(g, 'prenom', ''))))),
+    menu ? h('button.icone', { 'aria-label': T.options, on: { click: menu } }, '⋯') : (coach ? h('span.icone-vide') : null));
+}
+/** Ce que le grimpeur partage en santé (D11), montré dans « Quel carnet ? ». @param {string} c */
+function partageDe(c) {
+  const l = lienVers(c);
   /** @type {Sante|undefined} */
   const s = l ? lire(l, 'santeRecue', undefined) : undefined;
-  const ligne = !g ? K.bandeauMoi : !l ? K.sansApp : s ? K.partage(s) : K.rienRecu;
-  return h('div.bandeau', { class: g ? `g${Number(lire(g, 'couleur', 0)) % 8}` : 'moi' },
-    pastille(g, true),
-    h('span.corps', h('b', g ? K.carnetDe(String(lire(g, 'prenom', ''))) : K.monCarnet), h('span.petit', ligne)),
-    h('button.btn.tonal.petit-btn', { on: { click: () => changerCarnet(racine, revenir) } }, K.changer));
+  return !l ? K.sansApp : s ? K.partage(s) : K.rienRecu;
 }
+/** Prénom du propriétaire du téléphone. */
+function monPrenom() { const p = coffre.liste('profil').find(x => x.carnet === proprietaire()); return p ? String(lire(p, 'prenom', '')) : ''; }
 
 /** @param {HTMLElement} racine @param {() => void} revenir */
 function changerCarnet(racine, revenir) {
@@ -76,7 +82,7 @@ function changerCarnet(racine, revenir) {
     h('div.liste-carnets',
       h('button.ligne', { 'aria-pressed': String(monCarnet() === proprietaire()), on: { click: () => { choisirCarnet(proprietaire()); fermer(); revenir(); } } }, pastille(undefined), h('span.lib', K.monCarnet)),
       ...grimpeurs().map(g => h('button.ligne', { 'aria-pressed': String(monCarnet() === lire(g, 'carnetId', '')), on: { click: () => { choisirCarnet(String(lire(g, 'carnetId', ''))); fermer(); revenir(); } } },
-        pastille(g), h('span.lib', String(lire(g, 'prenom', ''))), h('span.petit', lienVers(String(lire(g, 'carnetId', ''))) ? K.relie : K.sansAppCourt)))),
+        pastille(g), h('span.lib', String(lire(g, 'prenom', '')), h('span.petit', partageDe(String(lire(g, 'carnetId', ''))))), h('span.val', monCarnet() === lire(g, 'carnetId', '') ? '✓' : '')))),
     h('button.btn.tonal', { on: { click: () => { fermer(); ecranGrimpeurs(racine, revenir); } } }, K.mesGrimpeurs + ' ›')
   ]);
 }
