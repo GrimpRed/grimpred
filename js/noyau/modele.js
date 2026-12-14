@@ -8,7 +8,7 @@ import { nouvelId } from './ids.js';
 export const FORMAT = 1;
 
 /**
- * @typedef {'profil'|'salle'|'secteur'|'bloc'|'seance'|'passage'|'douleur'|'projet'|'programme'|'prevue'|'objectif'|'jalon'|'cycle'|'modele'|'exercice'|'identite'|'lien'|'grimpeur'} TypeElement
+ * @typedef {'profil'|'salle'|'secteur'|'bloc'|'seance'|'passage'|'douleur'|'projet'|'programme'|'prevue'|'objectif'|'jalon'|'cycle'|'modele'|'exercice'|'fiche'|'identite'|'lien'|'grimpeur'} TypeElement
  */
 
 /**

@@ -130,9 +130,10 @@ export function panneauCsv() {
  * Restaurer : choisir le fichier, taper les 12 mots, déchiffrer.
  * @param {HTMLElement} racine
  * @param {{titre: string, retour: () => void, ouvert: (c: Contenu, entropie: Uint8Array<ArrayBuffer>) => void}} o
+ * @param {{nom: string, texte: string}} [deja] fichier déjà choisi (« Ouvrir un fichier »)
  */
-export async function ouvrirSauvegarde(racine, o) {
-  const f = await fichiers.choisirFichier();
+export async function ouvrirSauvegarde(racine, o, deja) {
+  const f = deja ?? await fichiers.choisirFichier();
   if (!f) return;
   const ent = lireEntete(f.texte);
   if (!ent.ok) { message(R.pasSauvegarde); return; }

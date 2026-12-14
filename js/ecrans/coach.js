@@ -8,6 +8,7 @@ import * as fichiers from '../adaptateurs/fichiers.js';
 import { ajouterChezMoi, changer, monCarnet, proprietaire, choisirCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { nouvelId } from '../noyau/ids.js';
+import { carteT, crayon as crayonNuit } from './tuiles.js';
 import { creerIdentite, fiche, lireFiche, quatreMots, chiffrerEnvoi, lireEnvoi, dechiffrerEnvoi, aEnvoyer, aAccepter } from '../noyau/echange.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -23,7 +24,7 @@ const profilDe = (c) => coffre.liste('profil').find(p => p.carnet === c);
 export const estCoach = () => { const p = profilDe(proprietaire()); return p ? lire(p, 'coach', /** @type {boolean} */ (false)) === true : false; };
 export const grimpeurs = () => coffre.liste('grimpeur').filter(g => g.carnet === proprietaire())
   .sort((a, b) => String(lire(a, 'prenom', '')).localeCompare(String(lire(b, 'prenom', '')), 'fr'));
-const liens = () => coffre.liste('lien').filter(l => l.carnet === proprietaire() && !lire(l, 'fin', false));
+export const liens = () => coffre.liste('lien').filter(l => l.carnet === proprietaire() && !lire(l, 'fin', false));
 /** @param {string} c */
 const lienVers = (c) => liens().find(l => lire(l, 'carnetAutre', '') === c);
 /** @param {string} c */
@@ -31,6 +32,8 @@ export const grimpeurDe = (c) => grimpeurs().find(g => lire(g, 'carnetId', '') =
 /** Prénom affiché d'un carnet. @param {string} c */
 export const nomDuCarnet = (c) => c === proprietaire() ? K.monCarnet : String(lire(grimpeurDe(c) ?? /** @type {any} */ ({ champs: {} }), 'prenom', '?'));
 const initiale = (/** @type {string} */ p) => (p.trim()[0] ?? '?').toUpperCase();
+const ICO_GROUPE = 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 1 0 0-5M18 15c2 .5 3 2 3 5';
+const ICO_CADENAS = 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4';
 
 /** L'identité de ce téléphone (créée au premier besoin, gardée dans le coffre : Q36). */
 async function identite() {
@@ -85,22 +88,27 @@ function changerCarnet(racine, revenir) {
 export function ecranGrimpeurs(racine, retour) {
   const ici = () => ecranGrimpeurs(racine, retour);
   const gs = grimpeurs();
+  const derniereSeance = (/** @type {string} */ c) => coffre.liste('seance').filter(x => x.carnet === c && lire(x, 'fin', 0)).reduce((m, x) => Math.max(m, Number(lire(x, 'debut', 0))), 0);
+  const options = () => panneau(K.mesGrimpeurs, fermer => [h('div.lignes',
+    h('button.ligne', { on: { click: () => { fermer(); nouveauGrimpeur(racine, ici); } } }, h('span.lib', K.plusGrimpeur, h('span.petit', K.plusGrimpeurAide)), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); ecranRelier(racine, ici, {}); } } }, h('span.lib', K.relierGrimpeur), h('span.val', '›')))]);
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', K.mesGrimpeurs)),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', K.mesGrimpeurs), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
       gs.length === 0 && h('div.vide', h('strong', K.aucunGrimpeur), h('span', K.aucunGrimpeurAide)),
+      // Q115 : une carte pleine à la couleur du grimpeur (H4) ; toucher = son carnet, ✎ = sa fiche
       ...gs.map(g => {
         const c = String(lire(g, 'carnetId', ''));
         const l = lienVers(c);
-        const infos = [l ? K.relieDepuis(lire(l, 'dernierRecu', 0) ? K.recuLe(date(Number(lire(l, 'dernierRecu', 0)))) : K.rienRecuCourt) : K.sansAppCourt, lire(g, 'mineur', false) ? K.mineur : ''].filter(Boolean);
-        return h('button.carte-lien', { on: { click: () => ficheGrimpeur(racine, g.id, ici) } }, pastille(g, true),
-          h('span.corps', { style: 'gap:2px' }, h('b', String(lire(g, 'prenom', ''))), h('span.petit', infos.join(' · '))), h('span.fleche', '›'));
-      }),
-      h('div.rangee',
-        h('button.btn.tonal', { on: { click: () => nouveauGrimpeur(racine, ici) } }, K.plusGrimpeur),
-        h('button.btn.tonal', { on: { click: () => ecranRelier(racine, ici, {}) } }, K.relierGrimpeur)),
-      h('button.btn.tonal', { on: { click: () => recevoir(racine, ici) } }, K.recevoir),
-      h('p.aide', K.grimpeursAide))));
+        const etatLien = l ? K.relieRecu(lire(l, 'dernierRecu', 0) ? K.ilYaJours(Math.floor((Date.now() - Number(lire(l, 'dernierRecu', 0))) / 86_400_000)) : K.rienRecuCourt) : lire(g, 'lienPrevu', false) ? K.aRelier : K.sansAppCourt;
+        const ds = derniereSeance(c);
+        // H4 : carte pleine ; toucher la carte = son carnet, le crayon = sa fiche (deux boutons côte à côte, jamais l'un dans l'autre)
+        return h('div.carte-personne', { class: `p${Number(lire(g, 'couleur', 0)) % 8}` },
+          h('button.zone-carnet', { 'aria-label': `${String(lire(g, 'prenom', ''))} : ${K.ouvrirCarnet}`, on: { click: () => { choisirCarnet(c); (ouvrirCarnet ?? retour)(); } } },
+            h('span.initiale-blanche', initiale(String(lire(g, 'prenom', '')))),
+            h('span.corps', h('b', String(lire(g, 'prenom', ''))), h('span', [etatLien, lire(g, 'mineur', false) ? K.mineurAccord : ''].filter(Boolean).join(' · ')), h('span', ds ? K.derniereSeance(date(ds)) : '—'))),
+          crayonNuit(K.ficheDe(String(lire(g, 'prenom', ''))), () => ficheGrimpeur(racine, g.id, ici)));
+      }))));
 }
 
 /**
@@ -159,21 +167,36 @@ function ficheGrimpeur(racine, id, retour) {
   /** @type {Sante|undefined} */
   const s = l ? lire(l, 'santeRecue', undefined) : undefined;
   const ligne = (/** @type {string} */ lib, /** @type {string} */ val) => h('div.ligne', h('span.lib', lib), h('span.val', val));
+  const options = () => panneau(prenom, fermer => [h('div.lignes',
+    h('button.ligne', { on: { click: () => { fermer(); modifierGrimpeur(g, ici); } } }, h('span.lib', K.modifier, h('span.petit', K.prenomCouleur)), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); panneau(K.retirer, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, K.retirerAide(prenom)),
+      h('button.btn.danger', { on: { click: async () => { await retirerCarnet(c); f2(); message(K.retire(prenom)); retour(); } } }, K.retirerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, K.retirer)))]);
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', prenom)),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', prenom), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
-      h('button.carte-lien', { on: { click: () => { choisirCarnet(c); (ouvrirCarnet ?? retour)(); } } }, pastille(g, true), h('span.corps', h('b', K.ouvrirCarnet)), h('span.fleche', '›')),
-      h('div.lignes',
-        ligne(K.etat, l ? K.relie : K.sansAppCourt),
+      h('button.carte-personne', { class: `p${Number(lire(g, 'couleur', 0)) % 8}`, on: { click: () => { choisirCarnet(c); (ouvrirCarnet ?? retour)(); } } },
+        h('span.initiale-blanche', initiale(prenom)), h('span.corps', h('b', prenom), h('span', [K.ouvrirCarnet, lire(g, 'mineur', false) && accord ? K.accordDe(accord.nom, accord.date) : ''].filter(Boolean).join(' · '))), h('span', '›')),
+      carteT('var(--lisere)', ICO_GROUPE, K.lien, l ? K.relie : K.sansAppCourt,
+        l && ligne(K.dernierEnvoi, lire(l, 'dernierEnvoi', 0) ? date(Number(lire(l, 'dernierEnvoi', 0))) : '—'),
         l && ligne(K.dernierRecu, lire(l, 'dernierRecu', 0) ? date(Number(lire(l, 'dernierRecu', 0))) : '—'),
-        l && ligne(K.santeTitre, s ? K.partage(s) : K.rienRecuCourt),
-        lire(g, 'mineur', false) && ligne(K.mineur, accord ? K.accordDe(accord.nom, accord.date) : '—')),
-      l ? h('button.btn.tonal', { on: { click: () => preparerEnvoi(l, false) } }, K.envoyerA(prenom))
-        : h('button.btn.tonal', { on: { click: () => ecranRelier(racine, ici, { existant: g }) } }, K.relierExistant),
-      l && h('button.btn.tonal', { on: { click: () => recevoir(racine, ici) } }, K.recevoir),
-      h('p.aide', l ? K.envoyerAide : K.sansAppAide),
-      h('button.btn.danger.moyen', { on: { click: () => panneau(K.retirer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, K.retirerAide(prenom)),
-        h('button.btn.danger', { on: { click: async () => { await retirerCarnet(c); fermer(); message(K.retire(prenom)); retour(); } } }, K.retirerOui)]) } }, K.retirer))));
+        l ? h('button.btn.principal', { on: { click: () => preparerEnvoi(l, false, ici) } }, K.envoyerA(prenom))
+          : h('button.btn.tonal', { on: { click: () => ecranRelier(racine, ici, { existant: g }) } }, K.relierExistant),
+        h('span.petit', l ? K.envoyerAide : K.sansAppAide)),
+      l && carteT('var(--t-corps)', ICO_CADENAS, K.cequIlPartage, K.cestLuiQuiChoisit,
+        ligne(T.seance.douleur, (/** @type {any} */ (s))?.douleurs ? K.oui : K.non), ligne(K.notes, (/** @type {any} */ (s))?.notes ? K.oui : K.non)))));
+}
+
+/** Modifier le prénom et la couleur d'un grimpeur. @param {Element} g @param {() => void} apres */
+function modifierGrimpeur(g, apres) {
+  panneau(K.modifier, fermer => {
+    const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 40, value: String(lire(g, 'prenom', '')) }));
+    let coul = Number(lire(g, 'couleur', 0)) % 8;
+    const zone = h('div.filtres');
+    const dessiner = () => zone.replaceChildren(...Array.from({ length: 8 }, (_, i) => h('button.carte-personne.pastille-couleur', { class: `p${i}`, 'aria-pressed': String(i === coul), 'aria-label': `${K.couleur} ${i + 1}`, on: { click: () => { coul = i; dessiner(); } } }, i === coul ? '✓' : '')));
+    dessiner();
+    return [h('label.champ', K.prenom, c), h('span.etiquette', K.couleur), zone,
+      h('button.btn.principal', { on: { click: async () => { await changer(g, { prenom: c.value.trim() || String(lire(g, 'prenom', '')), couleur: coul }); fermer(); apres(); } } }, T.enregistrer)];
+  });
 }
 
 /** Ouvre Séances après « Ouvrir son carnet » (fixé par l'écran principal). @type {(() => void)|undefined} */
@@ -198,12 +221,13 @@ async function retirerCarnet(c) {
 export function ecranRelier(racine, retour, o) {
   if (o.recue) { verifierMots(racine, retour, o.recue, o.existant); return; }
   const moi = estCoach() ? 'coach' : 'grimpeur';
+  const ficheEnvoyee = lire(profilDe(proprietaire()) ?? /** @type {any} */ ({ champs: {} }), 'ficheEnvoyee', 0) > Date.now() - 7 * 86_400_000;
   const envoyerFiche = async () => {
     const p = profilDe(proprietaire());
     const prenom = p ? String(lire(p, 'prenom', '')) : '';
     const texte = fiche(await identite(), { role: moi, prenom, carnet: proprietaire() });
     panneau(K.fichePrete, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, K.fichePreteAide),
-      h('button.btn.principal', { on: { click: async () => { const r = await fichiers.partager(`GrimpRed-fiche-${prenom || 'lien'}.grimpred-lien`, texte); if (r !== 'annule') { fermer(); message(K.ficheEnvoyee); } } } }, K.envoyer)]);
+      h('button.btn.principal', { on: { click: async () => { const r = await fichiers.partager(`GrimpRed-fiche-${prenom || 'lien'}.grimpred-lien`, texte); if (r !== 'annule') { const pp = profilDe(proprietaire()); if (pp) await changer(pp, { ficheEnvoyee: Date.now() }); fermer(); ecranRelier(racine, retour, o); message(K.ficheEnvoyee); } } } }, K.envoyer)]);
   };
   const ouvrirFiche = async () => {
     const f = await fichiers.choisirFichier();
@@ -214,12 +238,15 @@ export function ecranRelier(racine, retour, o) {
     if (fi.carnet === proprietaire()) { message(K.maPropreFiche); return; }
     verifierMots(racine, retour, fi, o.existant);
   };
+  const etape = (/** @type {number} */ n, /** @type {string} */ titre, /** @type {string} */ aide, /** @type {boolean} */ fait, /** @type {HTMLElement} */ bouton) => h('section.etape-lien', { class: fait ? 'fait' : '' },
+    h('span.num', fait ? '✓' : String(n)), h('div', { style: 'flex:1;display:flex;flex-direction:column;gap:6px' }, h('b', titre), h('span.petit', aide), bouton));
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', moi === 'coach' ? K.relierGrimpeur : K.relierCoach)),
     h('div.contenu',
       h('p', { style: 'margin:0;line-height:1.45' }, K.relierAide),
-      h('section.carte', h('h2', K.etape1), h('span.petit', K.etape1Aide), h('button.btn.tonal', { on: { click: envoyerFiche } }, K.envoyerMaFiche)),
-      h('section.carte', h('h2', K.etape2), h('span.petit', K.etape2Aide), h('button.btn.tonal', { on: { click: ouvrirFiche } }, K.ouvrirFiche)),
+      etape(1, K.etape1, K.etape1Aide, ficheEnvoyee, h('button.btn.tonal', { on: { click: envoyerFiche } }, K.envoyerMaFiche)),
+      etape(2, K.etape2, K.etape2Aide, false, h('button.btn.tonal', { on: { click: ouvrirFiche } }, K.ouvrirFiche)),
+      etape(3, K.etape3, K.etape3Aide, false, h('span')),
       h('p.aide', K.relierSecurite))));
 }
 
@@ -234,7 +261,7 @@ async function verifierMots(racine, retour, fi, existant) {
     const deja = coffre.liste('lien').find(l => l.carnet === proprietaire() && lire(l, 'carnetAutre', '') === fi.carnet);
     const valeurs = { role: fi.role, prenom: fi.prenom, carnetAutre: fi.carnet, cles: fi.cles, fin: false };
     if (deja) await changer(deja, valeurs);
-    else await ajouterChezMoi('lien', { ...valeurs, envoyes: 0, recu: 0, sante: { douleurs: false, notes: false } });
+    else await ajouterChezMoi('lien', { ...valeurs, envoyes: 0, recu: 0, depuis: Date.now(), sante: { douleurs: false, notes: false } });
     if (fi.role === 'grimpeur') {
       // Q37 : un carnet tenu sans l'app rejoint le vrai carnet du grimpeur.
       if (existant) {
@@ -266,7 +293,7 @@ async function verifierMots(racine, retour, fi, existant) {
  * @param {Element} l lien @param {boolean} fin fichier « fin de suivi »
  * @param {() => void} [apres]
  */
-async function preparerEnvoi(l, fin, apres) {
+export async function preparerEnvoi(l, fin, apres) {
   const coach = String(lire(l, 'role', '')) === 'grimpeur';   // l'autre est un grimpeur : je suis son coach
   const carnet = coach ? String(lire(l, 'carnetAutre', '')) : proprietaire();
   /** @type {Sante} */
@@ -291,9 +318,10 @@ async function preparerEnvoi(l, fin, apres) {
 /**
  * Recevoir un fichier : une fiche de lien ou un envoi chiffré.
  * @param {HTMLElement} racine @param {() => void} revenir
+ * @param {{nom: string, texte: string}} [deja] fichier déjà choisi (« Ouvrir un fichier »)
  */
-export async function recevoir(racine, revenir) {
-  const f = await fichiers.choisirFichier();
+export async function recevoir(racine, revenir, deja) {
+  const f = deja ?? await fichiers.choisirFichier();
   if (!f) return;
   const fi = lireFiche(f.texte);
   if (fi) {
@@ -341,26 +369,28 @@ export function ecranMonCoach(racine, retour) {
     return h('button.carte-lien', { role: 'switch', 'aria-checked': String(s[cle]), on: { click: async () => { await changer(l, { sante: { ...s, [cle]: !s[cle] } }); ici(); } } },
       h('span.corps', { style: 'gap:2px' }, h('b', lib), h('span.petit', aide)), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(s[cle]) }));
   };
+  const seancesDepuis = (/** @type {Element} */ l) => coffre.liste('seance').filter(x => x.carnet === proprietaire() && Number(lire(x, 'fin', 0)) > Number(lire(l, 'dernierEnvoi', 0))).length;
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', K.monCoach)),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', coachs.length > 1 ? K.mesCoachs : K.monCoach)),
     h('div.contenu',
-      coachs.length === 0 && h('div.vide', h('strong', K.aucunCoach), h('span', K.aucunCoachAide)),
       ...coachs.map(l => {
         const prenom = String(lire(l, 'prenom', '')) || K.sansPrenom;
-        return h('div.groupe', h('span.titre', prenom),
-          h('div.lignes',
-            h('div.ligne', h('span.lib', K.dernierEnvoi), h('span.val', lire(l, 'dernierEnvoi', 0) ? date(Number(lire(l, 'dernierEnvoi', 0))) : '—')),
-            h('div.ligne', h('span.lib', K.dernierRecu), h('span.val', lire(l, 'dernierRecu', 0) ? date(Number(lire(l, 'dernierRecu', 0))) : '—'))),
-          h('span.titre', K.santeTitre),
-          inter(l, 'douleurs', K.partagerDouleurs, K.partagerDouleursAide),
-          inter(l, 'notes', K.partagerNotes, K.partagerNotesAide),
-          h('p.aide', K.santeHonnete),
-          h('button.btn.tonal', { on: { click: () => preparerEnvoi(l, false, ici) } }, K.envoyerA(prenom)),
-          h('button.btn.danger.moyen', { on: { click: () => panneau(K.arreter, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, K.arreterAide(prenom)),
-            h('button.btn.danger', { on: { click: () => { fermer(); preparerEnvoi(l, true, ici); } } }, K.arreterAvecFichier),
-            h('button.btn.moyen', { on: { click: async () => { await changer(l, { fin: true }); fermer(); message(K.suiviArrete); ici(); } } }, K.arreterSansFichier)]) } }, K.arreter));
+        const j = lire(l, 'dernierEnvoi', 0) ? Math.floor((Date.now() - Number(lire(l, 'dernierEnvoi', 0))) / 86_400_000) : -1;
+        const options = () => panneau(prenom, fermer => [h('div.lignes', h('button.ligne', { on: { click: () => { fermer(); panneau(K.arreter, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, K.arreterAide(prenom)),
+          h('button.btn.danger', { on: { click: () => { f2(); preparerEnvoi(l, true, ici); } } }, K.arreterAvecFichier),
+          h('button.btn.moyen', { on: { click: async () => { await changer(l, { fin: true }); f2(); message(K.suiviArrete); ici(); } } }, K.arreterSansFichier)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, K.arreter)))]);
+        return h('section.carte.carte-coach', { style: 'padding:0;overflow:hidden;gap:0' },
+          h('div.carte-personne', { class: `p${Number(lire(l, 'couleur', 0)) % 8}`, style: 'border-radius:0;box-shadow:none' },
+            h('span.initiale-blanche', initiale(prenom)), h('span.corps', h('b', prenom), h('span', lire(l, 'depuis', 0) ? K.relieDepuisLe(date(Number(lire(l, 'depuis', 0)))) : K.relie)),
+            h('button.icone', { 'aria-label': T.options, style: 'color:#fff;border-color:#fff', on: { click: options } }, '⋯')),
+          h('div', { style: 'padding:12px 14px;display:flex;flex-direction:column;gap:8px' },
+            h('span.etiquette', K.envoyerTitre),
+            h('span', { style: 'font-size:14px' }, j < 0 ? K.jamaisEnvoye : K.dernierEnvoiIlYa(j), ' · ', h('b', K.seancesDepuis(seancesDepuis(l)))),
+            h('button.btn.principal', { on: { click: () => preparerEnvoi(l, false, ici) } }, K.envoyerA(prenom)),
+            h('span.etiquette', K.ceQueJePartage),
+            inter(l, 'douleurs', K.partagerDouleurs, K.partagerDouleursAide),
+            inter(l, 'notes', K.partagerNotes, K.partagerNotesAide),
+            h('p.aide', K.santeHonnete)));
       }),
-      h('div.rangee',
-        h('button.btn.tonal', { on: { click: () => ecranRelier(racine, ici, {}) } }, K.relierCoach),
-        h('button.btn.tonal', { on: { click: () => recevoir(racine, ici) } }, K.recevoir)))));
+      h('button.carte-lien.pointilles', { on: { click: () => ecranRelier(racine, ici, {}) } }, h('b', { style: 'flex:1' }, K.plusRelierCoach), h('span.fleche', '›')))));
 }

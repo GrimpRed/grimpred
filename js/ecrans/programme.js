@@ -125,8 +125,8 @@ export function creerProgramme(racine, retour, fini, existant) {
  * @param {HTMLElement} racine @param {() => void} retour @param {Element|null} prevue @param {(seanceId: string) => void} ouvrirSeance
  */
 export function editeurPrevue(racine, retour, prevue, ouvrirSeance) {
-  const prog = programmeActif();
-  if (!prog) { retour(); return; }
+  // 0.6.2 : plus d'écran « Créer un programme » ; le carnet en reçoit un à la première séance prévue.
+  let prog = programmeActif();
   const iso = (/** @type {number} */ t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const e = {
     activite: /** @type {typeof ACTIVITES[number]} */ (prevue ? lire(prevue, 'activite', 'bloc') : 'bloc'),
@@ -161,6 +161,7 @@ export function editeurPrevue(racine, retour, prevue, ouvrirSeance) {
     const [a, m, j] = (jour.value || iso(Date.now())).split('-').map(Number);
     const j0 = new Date(a, m - 1, j).getTime();
     const grimpe = e.activite === 'bloc' || e.activite === 'voie';
+    if (!prog) prog = await ajouter('programme', { nom: T.plan.titre, debut: Date.now(), actif: true });
     const valeurs = { programme: prog.id, activite: e.activite, salle: grimpe ? e.salle : '', titre: titre.value.trim(), consigne: consigne.value.trim(), etapes: etapes.value.split('\n').map(x => x.trim()).filter(Boolean) };
     if (prevue) await changer(prevue, { ...valeurs, jour: j0 });
     else for (const t of repeter(j0, e.semaines)) await ajouter('prevue', { ...valeurs, jour: t });
@@ -193,17 +194,30 @@ export function prevueDe(seance) {
  * @param {Element} seance @param {() => void} apres
  */
 export function ligneAFaire(seance, apres) {
+  // Q73, Q75 : plus de séance guidée à part ; une carte « Au programme · n/N », repliée,
+  // dont les étapes se cochent dans n'importe quel ordre (et se décochent).
   const prevue = prevueDe(seance);
   if (!prevue) return null;
   const u = suiviEtapes(seance, prevue);
   if (!u.total && !lire(prevue, 'consigne', '')) return null;
-  const courante = u.enCours !== null ? u.etapes[u.enCours] : P.toutFait;
-  return h('button.carte-lien.ligne-afaire', { on: { click: () => panneauAFaire(seance.id, apres) } },
-    h('span.corps', { style: 'gap:2px' },
-      h('span', { style: 'display:flex;justify-content:space-between;gap:8px' }, h('b', String(lire(prevue, 'titre', ''))), h('span.petit', P.aFaireN(u.faites.length, u.total))),
-      h('span', { style: 'font-size:14px' }, u.enCours !== null && u.plusTard.includes(u.enCours) ? `${P.reprendre} : ${courante}` : courante)),
-    h('span.fleche', '›'));
+  const ouvert = auProgrammeOuvert.has(seance.id);
+  const basculer = () => { if (ouvert) auProgrammeOuvert.delete(seance.id); else auProgrammeOuvert.add(seance.id); apres(); };
+  return h('section.carte.au-programme', { style: 'gap:0' },
+    h('button.ligne-titre', { 'aria-expanded': String(ouvert), on: { click: basculer } },
+      h('b', { style: 'flex:1' }, P.auProgramme(u.faites.length, u.total)), h('span.fleche', ouvert ? '▴' : '▾')),
+    ouvert && lire(prevue, 'consigne', '') && h('span.petit', { style: 'padding:6px 0' }, String(lire(prevue, 'consigne', ''))),
+    ...(ouvert ? u.etapes.map((e, i) => {
+      const fait = u.faites.includes(i);
+      const f = fichesCitees(e)[0];
+      return h('div.etape-coche', { class: fait ? 'fait' : '' },
+        h('button.coche', { role: 'checkbox', 'aria-checked': String(fait), 'aria-label': e, on: { click: async () => { const s2 = coffre.trouver(seance.id) ?? seance; await changer(s2, marquerEtape(s2, i, fait ? 'aFaire' : 'fait')); if (!fait && f) await noterFait(f); apres(); } } }, fait ? '✓' : ''),
+        h('span.lib', e),
+        f && h('button.btn.petit-btn', { 'aria-label': f, on: { click: () => panneauFiche(f) } }, '›'));
+    }) : []));
 }
+
+/** Cartes « Au programme » dépliées (par séance). */
+const auProgrammeOuvert = new Set();
 
 /**
  * Panneau « À faire » : consigne, étapes (✓ Fait · Plus tard · Reprendre).

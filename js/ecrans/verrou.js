@@ -23,21 +23,23 @@ export async function afficherVerrou(racine, ouvert) {
     }
   });
 
-  const parFaceId = async () => {
+  const parFaceId = async (/** @type {boolean} */ auto = false) => {
     if (!prf) return;
     try {
       const s = await passkey.lire(prf.credId, prf.selPrf);
       if (s && await coffre.ouvrirPrf(s)) { ouvert(); return; }
     } catch { /* refus ou annulation : on reste sur le code */ }
-    p.vider(T.verrou.faceidEchec);
+    if (!auto) p.vider(T.verrou.faceidEchec);
   };
 
-  afficher(racine, h('section.ecran',
-    h('div.verrou', { style: 'padding-top:70px' },
+  // Q124, H8 : fond nuit sur toute la hauteur, pavé agrandi, Face ID en bouton à contour en bas.
+  afficher(racine, h('section.ecran.nuit',
+    h('div.verrou',
       h('div.nom', T.app),
-      h('p.aide', T.verrou.bonjour('')),
-      p.el),
-    // Safari demande un geste de la personne avant Face ID : un bouton, pas de lancement automatique.
-    prf && h('div.bas', h('button.btn.principal', { on: { click: parFaceId } }, picto(PICTOS.faceid), T.verrou.faceid))));
+      h('p.aide', T.verrou.entreCode),
+      p.el,
+      prf && h('button.btn.contour-ocre', { on: { click: () => parFaceId(false) } }, picto(PICTOS.faceid, { taille: 22 }), T.verrou.faceid))));
   if (!prf) p.el.focus();
+  // Q126 : Face ID se lance tout seul ; si le navigateur demande un geste, le bouton reste là, sans message.
+  else void parFaceId(true);
 }

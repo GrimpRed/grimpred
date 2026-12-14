@@ -160,7 +160,7 @@ export function contenuSeance(activite, phase, filRouge, n, semainesDePratique) 
   return { titre: `${NOMS_PHASE[phase]} · ${NOMS_ACT[activite]}`, consigne: phase === 'decharge' ? 'Semaine légère : on récupère.' : '', etapes };
 }
 export const NOMS_PHASE = { respiration: 'Respiration', base: 'Base', construction: 'Construction', realisation: 'Réalisation', decharge: 'Décharge' };
-const NOMS_ACT = { bloc: 'Bloc', voie: 'Voie', maison: 'Maison', course: 'Course' };
+const NOMS_ACT = { bloc: 'Bloc', voie: 'Voie', maison: 'Prépa', course: 'Course' };
 
 /**
  * Les séances proposées pour un plan.

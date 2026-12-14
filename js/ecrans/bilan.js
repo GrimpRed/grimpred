@@ -10,7 +10,7 @@ import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { resume, hm } from '../noyau/calculs.js';
 import { resumePlan } from './programme.js';
-import { passagesDe } from './seance.js';
+import { passagesDe, ecranSeance, panneauDouleur } from './seance.js';
 import { nomDuBloc, court } from './tuile.js';
 import { teinte } from '../noyau/echelles.js';
 
@@ -140,28 +140,41 @@ export function ecranBilan(racine, id, retour) {
   };
 
   const debut = Number(lire(seance, 'debut', 0)), finT = Number(lire(seance, 'fin', 0));
+  const douleurs = coffre.liste('douleur').filter(d => lire(d, 'seance') === id);
+  const reprendre = async () => { await changer(seance, { fin: 0, bilanFait: false }); ecranSeance(racine, id, { retour, bilan: (/** @type {string} */ i) => ecranBilan(racine, i, retour) }); };
+  const plan = resumePlan(seance);
+  const chiffre = (/** @type {string} */ v, /** @type {string} */ l) => h('span.chiffre-act', h('b', v), h('span', l));
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: () => enregistrer(Boolean(lire(seance, 'bilanFait', false))) } }, '‹'),
-      h('h1', B.titre(new Date(debut).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' })))),
+      h('h1', B.titreCourt)),
     h('div.contenu',
-      h('section.carte',
-        h('div', { style: 'display:flex;justify-content:space-between;align-items:center' },
-          h('span.pilule', { class: act }, picto(PICTOS[/** @type {keyof typeof PICTOS} */ (act)], { taille: 13, trait: 2.2 }), T.seance.activites[/** @type {keyof typeof T.seance.activites} */ (act)]),
-          h('button.btn.petit-btn', { 'aria-label': B.heures, on: { click: corrigerHeures } }, `${heure(debut)} – ${finT ? heure(finT) : '…'} ✎`)),
-        salle && h('span.petit', { style: 'font-weight:600' }, String(lire(salle, 'nom', ''))),
-        h('div', { style: 'display:flex;justify-content:space-between;align-items:flex-end;gap:8px' },
-          h('span', h('b.grand-chiffre', hm(r.duree)), h('span.petit', { style: 'display:block' }, B.duree)),
-          (act === 'bloc' || act === 'voie') && h('span', h('b.grand-chiffre', String(r.passages)), h('span.petit', { style: 'display:block' }, B.passages(r.ok, r.echec))),
-          r.meilleure && h('span', h('b.grand-chiffre', r.meilleure.eq), h('span.petit', { style: 'display:block' }, B.meilleure))),
-        resumePlan(seance) && h('span', { style: 'font-size:14px;font-weight:600' }, String(resumePlan(seance)))),
+      // Q72 : on a fini trop tôt
+      !lire(seance, 'groupe', '') && h('button.ligne-rappels', { on: { click: reprendre } }, h('b', { style: 'flex:1' }, B.reprendre), h('span.fleche', '›')),
+      // Q78 : en-tête à la couleur de l'activité
+      h('section.entete-act', { class: act },
+        h('span.ligne-titre', { style: 'justify-content:space-between' }, h('b', new Date(debut).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' })),
+          h('button.btn.contour-blanc.petit-btn', { 'aria-label': B.heures, on: { click: corrigerHeures } }, `${heure(debut)} – ${finT ? heure(finT) : '…'} ✎`)),
+        salle && h('span.petit', String(lire(salle, 'nom', ''))),
+        h('div.chiffres-act',
+          chiffre(hm(r.duree), B.duree),
+          (act === 'bloc' || act === 'voie') && chiffre(`${r.ok}/${r.passages}`, B.reussisEssayes),
+          r.meilleure && chiffre(r.meilleure.eq, B.meilleureCourt),
+          plan && chiffre(String(plan).replace(/^\D*/, '').split(' ').slice(0, 3).join(' '), B.plan))),
       lire(seance, 'finAuto', false) && h('div.rappel', { style: 'padding:10px 12px' }, h('span', B.finAuto)),
-      h('section.carte', h('h2', B.effort, h('span.petit', B.facultatif)), jauge, h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal))),
-      h('section.carte', h('h2', B.forme), formes),
+      // Q78 : effort et forme dans une seule carte
+      h('section.carte', h('h2', B.commentCetait, h('span.petit', B.facultatif)),
+        h('span.etiquette', B.effort), jauge, h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal)),
+        h('span.etiquette', B.forme), formes),
+      // Q79 : douleurs
+      h('section.carte', { style: 'flex-direction:row;align-items:center;gap:10px' },
+        h('b', { style: 'flex:1' }, douleurs.length ? `${T.seance.douleur} : ${douleurs.map(d => `${T.seance.zones[/** @type {keyof typeof T.seance.zones} */ (lire(d, 'zone', 'autre'))].toLowerCase()} ${lire(d, 'intensite', 0)}/10`).join(', ')}` : B.aucuneDouleur),
+        h('button.btn.ajout.petit-btn', { 'aria-label': T.seance.noterDouleur, on: { click: () => panneauDouleur(id, () => ecranBilan(racine, id, retour), finT || debut) } }, '+')),
       act === 'course' && h('section.carte', h('h2', B.distance), distance),
       aPreciser.length > 0 && h('section.repli', { 'open-repli': '' }, h('div.tete', { style: 'min-height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, B.completer), h('span.resume', B.aPreciser(aPreciser.length))), ...aPreciser.map(lignePassage)),
       echoues.length > 0 && h('section.carte', h('h2', B.projets), h('p.petit', { style: 'margin:0' }, B.projetsAide), projetsZone),
-      h('section.carte', h('h2', B.appris, h('span.petit', { style: 'display:flex;align-items:center;gap:4px' }, picto(PICTOS.cadenas, { taille: 12 }), B.prive)), appris),
-      h('section.carte', h('h2', B.prochaineFois), h('p.petit', { style: 'margin:0' }, B.prochaineAide), prochaine)),
+      // Q80 : « Pour la prochaine fois » avant « Ce que j'ai appris »
+      h('section.carte', h('h2', B.prochaineFois), h('p.petit', { style: 'margin:0' }, B.prochaineAide), prochaine),
+      h('section.carte', h('h2', B.appris, h('span.petit', { style: 'display:flex;align-items:center;gap:4px' }, picto(PICTOS.cadenas, { taille: 12 }), B.prive)), appris)),
     h('div.bas.rangee',
       h('button.btn', { on: { click: () => enregistrer(false) } }, B.plusTard),
       h('button.btn.principal', { on: { click: () => enregistrer(true) } }, T.enregistrer))));

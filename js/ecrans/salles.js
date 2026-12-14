@@ -5,6 +5,7 @@
 
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
+import { crayon } from './tuiles.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
@@ -31,11 +32,27 @@ export const secteursDe = (idSalle, d) => coffre.liste('secteur').filter(s => li
   .sort((a, b) => Number(lire(a, 'ordre', 0)) - Number(lire(b, 'ordre', 0)));
 
 /** Couleurs des cartes de salle (claires, texte foncé). */
-const COULEURS_SALLES = ['#F2D98A', '#E8C3E1', '#C6D3F0', '#CFE3BE', '#F5C9B4', '#D9D0F0'];
+export const COULEURS_SALLES = ['#F2D98A', '#E8C3E1', '#C6D3F0', '#CFE3BE', '#F5C9B4', '#D9D0F0'];
 const CRAYON = 'M4 20l4-1 10-10-3-3L5 16zM14 7l3 3';
 
 /** @param {Discipline} d */
 const pilule = (d) => h('span.pilule', { class: d }, picto(PICTOS[d], { taille: 13, trait: 2.2 }), d === 'bloc' ? 'Bloc' : 'Voie');
+
+/**
+ * Ajoute une salle reçue (fichier en clair, D4) ; dit ce qui s'est passé.
+ * @param {string} texte @returns {Promise<boolean>}
+ */
+export async function importerSalle(texte) {
+  try {
+    const els = lireSalle(texte);
+    for (const e of els) {
+      const deja = coffre.trouver(e.id);
+      await coffre.enregistrer(deja ? fusionnerElement(deja, e) : e);
+    }
+    message(S.recue(String(lire(/** @type {Element} */ (els.find(e => e.type === 'salle')), 'nom', ''))));
+    return true;
+  } catch (e) { message(S.fichierRefuse); return false; }
+}
 
 /**
  * Contenu de l'onglet Salles.
@@ -45,19 +62,7 @@ const pilule = (d) => h('span.pilule', { class: d }, picto(PICTOS[d], { taille: 
  */
 export function ongletSalles(racine, revenir) {
   const salles = coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr'));
-  const recevoir = async () => {
-    const texte = await fichiers.choisir();
-    if (!texte) return;
-    try {
-      const els = lireSalle(texte);
-      for (const e of els) {
-        const deja = coffre.trouver(e.id);
-        await coffre.enregistrer(deja ? fusionnerElement(deja, e) : e);
-      }
-      message(S.recue(String(lire(/** @type {Element} */ (els.find(e => e.type === 'salle')), 'nom', ''))));
-      revenir();
-    } catch (e) { message(S.fichierRefuse); }
-  };
+  const recevoir = async () => { const texte = await fichiers.choisir(); if (texte && await importerSalle(texte)) revenir(); };
   return [
     h('header.entete', h('h1.grand', S.titre)),
     h('div.contenu',
@@ -82,26 +87,36 @@ export function ongletSalles(racine, revenir) {
 /**
  * « En bref » en tête d'une salle (0.6.1, Red) : par niveau, les blocs réussis,
  * les projets (essayés sans réussite) et les jamais essayés.
- * @param {Element[]} blocs @param {Niveau[]} echelle @param {Discipline} d
+ * Q106 : les puces ✓ ✗ ○ et chaque barre filtrent les tuiles dessous.
+ * @param {Element[]} blocs @param {Niveau[]} echelle @param {Discipline} d @param {VueSalle} vue @param {(v: Partial<VueSalle>) => void} ici
  */
-function enBref(blocs, echelle, d) {
+function enBref(blocs, echelle, d, vue, ici) {
   if (!blocs.length) return null;
-  const mesPs = coffre.liste('passage').filter(p => p.carnet === monCarnet());
-  /** @param {Element} b */
-  const etat = (b) => { const ps = mesPs.filter(p => lire(p, 'bloc') === b.id); return ps.some(p => lire(p, 'resultat') === 'ok') ? 'ok' : ps.length ? 'projet' : 'jamais'; };
+  const etat = etatsDesBlocs();
   const etats = blocs.map(b => ({ b, e: etat(b) }));
   const n = (/** @type {string} */ e) => etats.filter(x => x.e === e).length;
   const parNiveau = echelle.map(x => { const ici = etats.filter(y => lire(y.b, 'niveau') === x.n); return { x, ok: ici.filter(y => y.e === 'ok').length, projet: ici.filter(y => y.e === 'projet').length, jamais: ici.filter(y => y.e === 'jamais').length, tot: ici.length }; });
   const max = Math.max(1, ...parNiveau.map(p => p.tot));
   return h('section.carte.en-bref', { style: `--a:var(--${d})` },
     h('h2', S.enBref, h('span.petit', S.nbBlocs(blocs.length))),
-    h('span', { style: 'font-size:14px;display:flex;gap:12px;flex-wrap:wrap' }, h('b.texte-ok', S.reussis(n('ok'))), h('b', { style: 'color:var(--echec-texte)' }, S.projets(n('projet'))), h('span', S.jamaisEssayes(n('jamais')))),
+    h('div.filtres', { role: 'group', 'aria-label': S.enBref }, ...(/** @type {const} */ ([['ok', `✓ ${S.reussisCourt} ${n('ok')}`], ['projet', `✗ ${S.essayesCourt} ${n('projet')}`], ['jamais', `○ ${S.jamaisCourt} ${n('jamais')}`]])).map(([k, l]) =>
+      h('button.puce', { 'aria-pressed': String(vue.filtre === k), on: { click: () => ici({ filtre: vue.filtre === k ? '' : k }) } }, l))),
+    false && h('span', { style: 'font-size:14px;display:flex;gap:12px;flex-wrap:wrap' }, h('b.texte-ok', S.reussis(n('ok'))), h('b', { style: 'color:var(--echec-texte)' }, S.projets(n('projet'))), h('span', S.jamaisEssayes(n('jamais')))),
     h('div.barres-niveaux', { role: 'img', 'aria-label': parNiveau.map(p => `${p.x.n} : ${p.tot}`).join(', ') },
-      ...parNiveau.map(p => h('span.col', h('b', p.tot ? String(p.tot) : ''),
+      ...parNiveau.map(p => h('button.col', { class: vue.cote === p.x.n ? 'choisie' : '', 'aria-label': `${p.x.n} : ${p.tot}`, on: { click: () => ici({ cote: vue.cote === p.x.n ? '' : p.x.n }) } }, h('b', p.tot ? String(p.tot) : ''),
         h('span.pile-niv', { style: `height:${p.tot ? Math.max(8, p.tot / max * 100) : 0}px` },
           p.jamais ? h('span.jamais', { style: `flex:${p.jamais}` }) : null, p.projet ? h('span.projet', { style: `flex:${p.projet}` }) : null, p.ok ? h('span.ok', { style: `flex:${p.ok}` }) : null),
         h('b', p.x.n.length > 3 ? p.x.n.slice(0, 3) : p.x.n), !estCommune(echelle) && h('span.petit', { style: 'font-size:10px' }, `≈${p.x.eq}`)))),
     h('span.petit', S.enBrefLegende));
+}
+
+/** @typedef {{discipline?: Discipline, secteur?: string, demontes?: boolean, filtre?: string, cote?: string}} VueSalle */
+
+/** État de chaque bloc pour le carnet ouvert : réussi, essayé (projet) ou jamais tenté. */
+function etatsDesBlocs() {
+  const mesPs = coffre.liste('passage').filter(p => p.carnet === monCarnet());
+  /** @param {Element} b */
+  return (b) => { const ps = mesPs.filter(p => lire(p, 'bloc') === b.id); return ps.some(p => lire(p, 'resultat') === 'ok') ? 'ok' : ps.length ? 'projet' : 'jamais'; };
 }
 
 /**
@@ -120,7 +135,7 @@ export function ecranSalles(racine, retour) {
  * @param {HTMLElement} racine
  * @param {() => void} retour
  */
-function nouvelleSalle(racine, retour) {
+export function nouvelleSalle(racine, retour) {
   /** @type {{nom: string, disciplines: Set<Discipline>, modele: Record<Discipline, import('../noyau/echelles.js').Modele>}} */
   const etat = { nom: '', disciplines: new Set(['bloc']), modele: { bloc: 'niveaux', voie: 'francaise' } };
   const err = h('p.erreur', { role: 'alert' });
@@ -168,7 +183,7 @@ function nouvelleSalle(racine, retour) {
  * @param {HTMLElement} racine
  * @param {string} id
  * @param {() => void} retour
- * @param {{discipline?: Discipline, secteur?: string, demontes?: boolean}} [vue]
+ * @param {VueSalle} [vue]
  */
 export function ficheSalle(racine, id, retour, vue = {}) {
   const salle = coffre.trouver(id);
@@ -178,17 +193,25 @@ export function ficheSalle(racine, id, retour, vue = {}) {
   const echelle = echelleDe(salle, d);
   const secteurs = secteursDe(id, d);
   const secteur = vue.secteur && secteurs.some(s => s.id === vue.secteur) ? vue.secteur : '';
-  const ici = (/** @type {Partial<typeof vue>} */ v) => ficheSalle(racine, id, retour, { discipline: d, secteur, demontes: vue.demontes, ...v });
+  const ici = (/** @type {Partial<typeof vue>} */ v) => ficheSalle(racine, id, retour, { discipline: d, secteur, demontes: vue.demontes, filtre: vue.filtre, cote: vue.cote, ...v });
+  const etatDe = etatsDesBlocs();
   const tous = blocsDe(id).filter(b => lire(b, 'discipline', 'bloc') === d);
-  const visibles = tous.filter(b => !lire(b, 'archive', false) && (!secteur || lire(b, 'secteur', '') === secteur))
+  const visibles = tous.filter(b => !lire(b, 'archive', false) && (!secteur || lire(b, 'secteur', '') === secteur) && (!vue.filtre || etatDe(b) === vue.filtre) && (!vue.cote || lire(b, 'niveau') === vue.cote))
     .sort((a, b) => echelle.findIndex(x => x.n === lire(a, 'niveau')) - echelle.findIndex(x => x.n === lire(b, 'niveau')));
   const demontes = tous.filter(b => lire(b, 'archive', false));
 
-  const options = () => panneau(String(lire(salle, 'nom', '')), fermer => [
-    h('button.btn.moyen', { on: { click: () => { fermer(); renommer(); } } }, S.renommer),
-    h('button.btn.moyen', { on: { click: () => { fermer(); ajouterSecteur(); } } }, S.ajouterSecteur),
-    h('button.btn.danger.moyen', { on: { click: () => { fermer(); retirer(); } } }, S.retirer)
-  ]);
+  // Q105 : ⋯ de la salle = Modifier (nom, couleur de la carte, secteurs) · Partager · Archiver
+  const options = () => panneau(String(lire(salle, 'nom', '')), fermer => [h('div.lignes',
+    h('button.ligne', { on: { click: () => { fermer(); renommer(); } } }, h('span.lib', S.renommer), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); couleurCarte(); } } }, h('span.lib', S.couleurCarte), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); ajouterSecteur(); } } }, h('span.lib', S.ajouterSecteur), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); partager(); } } }, h('span.lib', S.partager), h('span.val', '›')),
+    h('button.ligne', { on: { click: async () => { fermer(); await changer(salle, { archive: !lire(salle, 'archive', false) }); message(lire(salle, 'archive', false) ? S.archivee : S.desarchivee); retour(); } } }, h('span.lib', lire(salle, 'archive', false) ? S.desarchiver : S.archiver), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); retirer(); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, S.retirer)))]);
+  const couleurCarte = () => panneau(S.couleurCarte, fermer => [h('div.mini-salles.grille-salles', ...COULEURS_SALLES.map(c => h('button.mini-salle', { style: `background:${c}`, 'aria-label': c, 'aria-pressed': String(String(lire(salle, 'couleurCarte', '')) === c), on: { click: async () => { await changer(salle, { couleurCarte: c }); fermer(); ici({}); } } }, h('b', String(lire(salle, 'nom', ''))))))]);
+  // Q107 : démonter tout un secteur d'un coup (l'historique des essais est gardé)
+  const demonterSecteur = () => panneau(S.demonterSecteur, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, S.demonterSecteurAide),
+    h('button.btn.danger', { on: { click: async () => { for (const b of tous.filter(x => lire(x, 'secteur', '') === secteur && !lire(x, 'archive', false))) await changer(b, { archive: true }); fermer(); message(S.secteurDemonte); ici({}); } } }, S.demonterSecteurOui)]);
   const renommer = () => panneau(S.renommer, fermer => {
     const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 40, value: String(lire(salle, 'nom', '')) }));
     return [h('label.champ', S.nom, c), h('button.btn.principal', { on: { click: async () => { if (c.value.trim()) { await changer(salle, { nom: c.value.trim() }); fermer(); ici({}); } } } }, T.enregistrer)];
@@ -214,13 +237,15 @@ export function ficheSalle(racine, id, retour, vue = {}) {
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', String(lire(salle, 'nom', ''))), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
+      h('section.entete-salle', { style: `background:${String(lire(salle, 'couleurCarte', '')) || COULEURS_SALLES[Math.max(0, coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr')).findIndex(x => x.id === id)) % COULEURS_SALLES.length]}` },
+        h('span.corps', h('b', String(lire(salle, 'nom', ''))),
+          h('span.pilules', ...ds.map(x => h('span.pilule', { class: x }, picto(PICTOS[x], { taille: 12, trait: 2.2 }), x === 'bloc' ? 'Bloc' : 'Voie'))),
+          h('span.petit', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`))),
+        crayon(S.echelleTitre(d), () => ecranEchelle(racine, id, d, () => ici({})))),
+      enBref(tous.filter(b => !lire(b, 'archive', false)), echelle, d, vue, ici),
       ds.length > 1 && h('div.segments', { role: 'group', 'aria-label': S.disciplines },
-        ...ds.map(x => h('button', { 'aria-pressed': String(x === d), on: { click: () => ici({ discipline: x, secteur: '' }) } }, x === 'bloc' ? 'Blocs' : 'Voies'))),
-      enBref(tous.filter(b => !lire(b, 'archive', false)), echelle, d),
-      h('button.carte-lien', { style: 'padding:10px 14px', on: { click: () => ecranEchelle(racine, id, d, () => ici({})) } },
-        h('span.corps', { style: 'gap:2px' }, h('b', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`)),
-          !estCommune(echelle) && h('span.petit', echelle.slice(0, 5).map(x => `${x.n} ≈ ${x.eq}`).join(' · ') + ' …')),
-        h('span.fleche', '›')),
+        ...ds.map(x => h('button', { 'aria-pressed': String(x === d), on: { click: () => ici({ discipline: x, secteur: '', cote: '', filtre: '' }) } }, x === 'bloc' ? 'Blocs' : 'Voies'))),
+      secteur && h('button.btn.petit-btn', { style: 'align-self:flex-end', 'aria-label': S.optionsSecteur, on: { click: demonterSecteur } }, `${S.secteur} ⋯`),
       secteurs.length > 0 && h('div.segments', { role: 'group', 'aria-label': S.secteurs, style: 'overflow-x:auto' },
         h('button', { 'aria-pressed': String(!secteur), on: { click: () => ici({ secteur: '' }) } }, S.tout),
         ...secteurs.map(s => h('button', { 'aria-pressed': String(s.id === secteur), on: { click: () => ici({ secteur: s.id }) } }, String(lire(s, 'nom', ''))))),
@@ -233,7 +258,6 @@ export function ficheSalle(racine, id, retour, vue = {}) {
           h('span', { style: 'color:var(--gris)' }, vue.demontes ? '▾' : '▸'), h('span', { style: 'flex:1' }, S.demontes), h('span.resume', S.historiqueGarde(demontes.length))),
         vue.demontes && h('div.corps-repli', h('div.grille', ...demontes.map(b => tuile(b, echelle, { onclick: () => ficheBloc(racine, b.id, () => ici({})) })))))),
     h('div.bas.rangee',
-      h('button.btn', { on: { click: partager } }, S.partager),
       h('button.btn.ajout', { on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.plusBlocBtn : S.plusVoieBtn))));
 }
 
@@ -375,14 +399,20 @@ export function ficheBloc(racine, id, retour) {
   const grande = tuile(bloc, echelleDe(salle, d), { taille: 'grande' });
   grande.style.width = '80px'; grande.style.flex = 'none';
   grande.setAttribute('tabindex', '-1');
+  const c = teinte(String(lire(bloc, 'couleur', 'blanc')), String(lire(bloc, 'nuance', '')));
+  // Q105 : en-tête à la couleur de la prise ; ⋯ = Modifier · Démonter
+  const options = () => panneau(nomDuBloc(bloc), fermer => [h('div.lignes',
+    h('button.ligne', { on: { click: () => { fermer(); panneauBloc({ salle, discipline: d, bloc }, ici); } } }, h('span.lib', S.modifier), h('span.val', '›')),
+    h('button.ligne', { on: { click: async () => { fermer(); await changer(bloc, { archive: !archive }); message(archive ? S.remis : S.archive); retour(); } } }, h('span.lib', archive ? S.remettre : S.demonter, h('span.petit', S.historiqueGardeCourt)), h('span.val', '›')))]);
+  const incl = String(lire(bloc, 'inclinaison', ''));
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', nomDuBloc(bloc))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', nomDuBloc(bloc)), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
-      h('section.carte', { style: 'flex-direction:row;align-items:center;gap:14px' }, grande,
-        h('div', { style: 'flex:1;display:flex;flex-direction:column;gap:4px' },
+      h('section.entete-prise', { style: `background:${c.fond};color:${c.encre}` }, grande,
+        h('div', { style: 'flex:1;display:flex;flex-direction:column;gap:3px' },
           h('b', { style: 'font-size:17px' }, String(lire(bloc, 'nom', '')) || nomDuBloc(bloc)),
-          h('span.petit', [String(lire(salle, 'nom', '')), sect ? String(lire(sect, 'nom', '')) : '', S.monteLe(monte)].filter(Boolean).join(' · ')),
-          h('button.btn.petit-btn', { style: 'align-self:flex-start;margin-top:4px', on: { click: () => panneauBloc({ salle, discipline: d, bloc }, ici) } }, '✎ ' + S.modifier))),
+          h('span', { style: 'font-size:13px' }, [incl ? (INCLINAISONS[/** @type {keyof typeof INCLINAISONS} */ (incl)]?.nom ?? '') : '', sect ? String(lire(sect, 'nom', '')) : '', lire(bloc, 'couloir', '') ? `couloir ${lire(bloc, 'couloir', '')}` : ''].filter(Boolean).join(' · ')),
+          h('span', { style: 'font-size:13px;opacity:.9' }, [String(lire(salle, 'nom', '')), S.monteLe(monte)].join(' · ')))),
       archive && h('p.aide', S.estDemonte),
       h('button.carte-lien', { role: 'switch', 'aria-checked': String(projetActif), on: { click: basculerProjet } },
         h('span.corps', { style: 'gap:2px' }, h('b', S.projet), h('span.petit', S.projetAide)),
@@ -398,5 +428,5 @@ export function ficheBloc(racine, id, retour) {
             h('span.petit', note),
             h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
         })))),
-    h('div.bas', h('button.btn', { on: { click: async () => { await changer(bloc, { archive: !archive }); message(archive ? S.remis : S.archive); retour(); } } }, archive ? S.remettre : S.demonter))));
+    ));
 }

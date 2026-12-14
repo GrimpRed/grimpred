@@ -8,7 +8,7 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { JOUR } from '../noyau/calculs.js';
+import { JOUR, lundi } from '../noyau/calculs.js';
 import { phasesParDefaut, joursHabituels, filRougePropose, proposer, semainesDePratique, prochainLundi, etatCycle, CATEGORIES, PHASES } from '../noyau/assistant.js';
 import { parInclinaison, causes } from '../noyau/progres.js';
 import { avancementCritere, statut } from '../noyau/plan.js';
@@ -16,6 +16,7 @@ import { COMMUNE } from '../noyau/echelles.js';
 import { niveauConsolide } from '../noyau/calculs.js';
 import { editeurCriteres, objectifActif, jalonsDe } from './objectif.js';
 import { programmeActif } from './programme.js';
+import { carteT, ICO } from './tuiles.js';
 import { etatJalons } from '../noyau/plan.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -52,8 +53,10 @@ function feuxParDefaut() {
 /**
  * L'assistant « Construire un bloc ».
  * @param {HTMLElement} racine @param {() => void} retour @param {() => void} fini
+ * @param {Element} [existant] bloc à modifier (Q51) : les séances déjà faites ne changent pas
+ * @param {Element} [modele] modèle de départ (Q64)
  */
-export function assistant(racine, retour, fini) {
+export function assistant(racine, retour, fini, existant, modele) {
   const de = Date.now() - 56 * JOUR;
   const propose = filRougePropose(parInclinaison('bloc', mesPassages(), coffre.trouver, de, Infinity), causes('bloc', mesPassages(), coffre.trouver, de, Infinity));
   const o = objectifActif();
@@ -70,6 +73,15 @@ export function assistant(racine, retour, fini) {
     debut: aLaSuite(), semaines: 8, jours: joursHabituels(mesSeances()), phases: phasesParDefaut(8),
     filRouge: propose?.categorie ?? '', feux: feuxParDefaut(), remplace: ''
   };
+  if (existant) {
+    plan.titre = String(lire(existant, 'titre', ''));
+    plan.debut = Number(lire(existant, 'debut', plan.debut));
+    plan.semaines = Number(lire(existant, 'semaines', 8));
+    plan.jours = structuredClone(lire(existant, 'jours', plan.jours));
+    plan.phases = structuredClone(lire(existant, 'phases', phasesParDefaut(plan.semaines)));
+    plan.filRouge = String(lire(existant, 'filRouge', ''));
+    plan.feux = structuredClone(lire(existant, 'feux', plan.feux));
+  }
   const err = h('p.erreur', { role: 'alert' });
   /** @type {Phase|''} */
   let pinceau = '';
@@ -92,56 +104,69 @@ export function assistant(racine, retour, fini) {
       const [a, m, j] = v.split('-').map(Number); plan.debut = prochainLundi(new Date(a, m - 1, j).getTime()); dessiner();
     } } }));
     const ms = modeles();
+    const nbJours = Object.values(plan.jours).filter(Boolean).length;
+    const fin = plan.debut + (plan.semaines * 7 - 1) * JOUR;
+    const jj = (/** @type {number} */ t) => date(t, { day: 'numeric', month: 'short' });
+    // Q128 : en-tête ocre (nom, place, dates, compteurs), puis cartes teintées dans l'ordre
+    // Objectif du bloc · Phases · Jours · Fil rouge · Séances.
     zone.replaceChildren(...[
-      h('p', { style: 'margin:0;line-height:1.45' }, C.assistantAide),
-      ms.length > 0 && h('div.groupe', h('span.titre', C.modele), h('div.filtres', ...ms.map(m => h('button.puce', { on: { click: () => depuisModele(m) } }, String(lire(m, 'nom', '')))))),
-      h('label.champ', C.titre, titre),
-      actifs.length > 0 && h('div.groupe', h('span.titre', C.placeBloc),
-        h('div.segments', { role: 'group', 'aria-label': C.placeBloc },
+      h('section.carte-ocre.carte-bloc.entete-bloc',
+        h('label.champ-ocre', h('span.petit', C.titre), titre),
+        !existant && actifs.length > 0 && h('div.segments.seg-ocre', { role: 'group', 'aria-label': C.placeBloc },
           h('button', { 'aria-pressed': String(!plan.remplace), on: { click: () => { plan.remplace = ''; plan.debut = aLaSuite(); dessiner(); } } }, C.aLaSuite),
           ...actifs.map(c => h('button', { 'aria-pressed': String(plan.remplace === c.id), on: { click: () => { plan.remplace = c.id; plan.debut = Math.max(prochainLundi(), Number(lire(c, 'debut', 0))); dessiner(); } } }, C.remplacer(String(lire(c, 'titre', '')))))),
-        h('span.petit', { style: 'padding-left:4px' }, plan.remplace ? C.remplacerAide : C.aLaSuiteAide(date(plan.debut, { weekday: 'long', day: 'numeric', month: 'long' })))),
-      h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' },
-        h('label.champ', C.debut, debut),
-        h('label.champ', C.semaines, h('select.choix-liste', { on: { change: (/** @type {Event} */ e) => { plan.semaines = Number(/** @type {HTMLSelectElement} */ (e.target).value); plan.phases = phasesParDefaut(plan.semaines); dessiner(); } } },
-          ...[3, 4, 5, 6, 7, 8, 9, 10, 12].map(n => h('option', { value: String(n), selected: n === plan.semaines }, String(n)))))),
-      h('div.groupe', h('span.titre', C.jours), h('span.petit', { style: 'padding-left:4px' }, C.joursAide),
+        h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' },
+          h('label.champ-ocre', h('span.petit', C.debut), debut),
+          h('label.champ-ocre', h('span.petit', C.semaines), h('select.choix-liste', { on: { change: (/** @type {Event} */ e) => { plan.semaines = Number(/** @type {HTMLSelectElement} */ (e.target).value); plan.phases = phasesParDefaut(plan.semaines); dessiner(); } } },
+            ...[3, 4, 5, 6, 7, 8, 9, 10, 12].map(n => h('option', { value: String(n), selected: n === plan.semaines }, String(n)))))),
+        h('div.compteurs-ocre',
+          h('span', h('b', String(plan.semaines)), C.cptSemaines),
+          h('span', h('b', String(nbJours)), C.cptParSemaine),
+          h('span', h('b', String(nbJours * plan.semaines)), C.cptSeances)),
+        h('span.petit', `${jj(plan.debut)} → ${jj(fin)}${!existant && actifs.length ? ' · ' + (plan.remplace ? C.remplacerAide : C.aLaSuiteAide(date(plan.debut, { weekday: 'long', day: 'numeric', month: 'long' }))) : ''}`)),
+      ms.length > 0 && h('button.btn.contour', { style: 'align-self:flex-start', on: { click: () => panneau(C.modele, fermer => ms.map(m => h('button.ligne', { on: { click: () => { fermer(); depuisModele(m); } } }, h('span.lib', String(lire(m, 'nom', ''))), h('span.val', `${lire(m, 'semaines', '')} sem.`)))) } }, C.modele),
+      carteT('var(--orange)', ICO.cible, C.feux, '', h('span.petit', C.feuxAide), editeurCriteres(plan.feux, dessiner)),
+      carteT('var(--ocre)', ICO.jours, C.phases, '', h('span.petit', C.phasesAide),
+        // Q30 : pinceau — on choisit une phase dans la légende, puis on touche les semaines.
+        h('div.legende-phases', { role: 'group', 'aria-label': C.pinceau }, ...PHASES.map(p => h('button.phase', { class: `${p}${pinceau === p ? ' pinceau' : ''}`, 'aria-pressed': String(pinceau === p), on: { click: () => { pinceau = pinceau === p ? '' : p; dessiner(); } } }, C.phasesNoms[p]))),
+        h('div.bande-phases', ...plan.phases.map((p, w) => h('button.phase', { class: p, 'aria-label': `${C.semaineN(w + 1)} : ${C.phasesNoms[p]}`, on: { click: () => { plan.phases[w] = pinceau || PHASES[(PHASES.indexOf(p) + 1) % PHASES.length]; dessiner(); } } }, C.semaineN(w + 1))))),
+      carteT('var(--voie)', ICO.jours, C.jours, C.joursN(nbJours), h('span.petit', C.joursAide),
         h('div.jours-assistant', ...C.joursNoms.map((nom, j) => {
           const a = plan.jours[String(j)] ?? '';
           return h('button', { class: a, 'aria-label': `${nom} : ${a ? T.seance.activites[a] : C.repos}`, on: { click: () => { plan.jours[String(j)] = ACTS[(ACTS.indexOf(a) + 1) % ACTS.length]; dessiner(); } } },
             nom.slice(0, 3), h('span.act', a ? T.seance.activites[a] : '—'));
         }))),
-      h('div.groupe', h('span.titre', C.phases), h('span.petit', { style: 'padding-left:4px' }, C.phasesAide),
-        // Q30 : pinceau — on choisit une phase dans la légende, puis on touche les semaines.
-        h('div.legende-phases', { role: 'group', 'aria-label': C.pinceau }, ...PHASES.map(p => h('button.phase', { class: `${p}${pinceau === p ? ' pinceau' : ''}`, 'aria-pressed': String(pinceau === p), on: { click: () => { pinceau = pinceau === p ? '' : p; dessiner(); } } }, C.phasesNoms[p]))),
-        h('div.bande-phases', ...plan.phases.map((p, w) => h('button.phase', { class: p, 'aria-label': `${C.semaineN(w + 1)} : ${C.phasesNoms[p]}`, on: { click: () => { plan.phases[w] = pinceau || PHASES[(PHASES.indexOf(p) + 1) % PHASES.length]; dessiner(); } } }, C.semaineN(w + 1))))),
-      h('div.groupe', h('span.titre', C.filRouge), h('span.petit', { style: 'padding-left:4px' }, C.filRougeAide),
+      carteT('var(--maison)', ICO.livres, C.filRouge, '', h('span.petit', C.filRougeAide),
         h('select.choix-liste', { 'aria-label': C.filRouge, on: { change: (/** @type {Event} */ e) => { plan.filRouge = /** @type {HTMLSelectElement} */ (e.target).value; } } },
           h('option', { value: '', selected: !plan.filRouge }, C.aucunFil), ...CATEGORIES.map(c => h('option', { value: c, selected: c === plan.filRouge }, c))),
-        propose && h('span.petit', { style: 'padding-left:4px' }, C.propose(propose.categorie, C.raisons[/** @type {keyof typeof C.raisons} */ (propose.raison)] ?? propose.raison))),
-      h('div.groupe', h('span.titre', C.feux), h('span.petit', { style: 'padding-left:4px' }, C.feuxAide), h('section.carte', editeurCriteres(plan.feux, dessiner))),
+        propose && h('span.petit', C.propose(propose.categorie, C.raisons[/** @type {keyof typeof C.raisons} */ (propose.raison)] ?? propose.raison))),
+      carteT('var(--action)', ICO.drapeau, C.seancesTitre, C.seancesN(nbJours * plan.semaines), h('span.petit', C.seancesAide)),
       err
     ].filter(x => x instanceof Node));
   };
-  dessiner();
+  if (modele) depuisModele(modele); else dessiner();
 
   const voir = () => {
     if (!plan.titre.trim()) { err.textContent = C.titreManque; return; }
     if (!Object.values(plan.jours).some(Boolean)) { err.textContent = C.aucunJour; return; }
-    proposition(racine, plan, () => assistant(racine, retour, fini), fini);
+    proposition(racine, plan, () => assistant(racine, retour, fini, existant), fini, existant);
   };
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', C.construire)),
     h('div.contenu', zone),
-    h('div.bas', h('button.btn.principal', { on: { click: voir } }, C.voir))));
+    h('div.bas', { style: 'display:grid;grid-template-columns:1fr 2fr;gap:10px' },
+      h('button.btn.contour', { on: { click: retour } }, C.annuler),
+      h('button.btn.principal', { on: { click: voir } }, C.voir))));
 }
 
 /**
  * La proposition, semaine par semaine ; « Créer le bloc ».
  * @param {HTMLElement} racine @param {Plan} plan @param {() => void} retour @param {() => void} fini
+ * @param {Element} [existant] bloc modifié : seules les séances à venir sont refaites (Q51)
  */
-function proposition(racine, plan, retour, fini) {
-  const seances = proposer(plan, semainesDePratique(mesSeances(), plan.debut));
+function proposition(racine, plan, retour, fini, existant) {
+  const auj = new Date().setHours(0, 0, 0, 0);
+  const seances = proposer(plan, semainesDePratique(mesSeances(), plan.debut)).filter(s => !existant || s.jour >= auj);
   const parSemaine = Array.from({ length: plan.semaines }, (_, w) => seances.filter(s => s.semaine === w));
   const creer = async () => {
     let prog = programmeActif();
@@ -154,6 +179,15 @@ function proposition(racine, plan, retour, fini) {
         await changer(ancien, { supprime: true });
       }
     }
+    if (existant) {
+      const ss = mesSeances();
+      for (const p of prevuesDuCycle(existant)) if (Number(lire(p, 'jour', 0)) >= auj && statut(p, ss) !== 'faite' && statut(p, ss) !== 'en-cours') await changer(p, { supprime: true });
+      await changer(existant, { titre: plan.titre.trim(), debut: plan.debut, semaines: plan.semaines, jours: plan.jours, phases: plan.phases, filRouge: plan.filRouge, feux: plan.feux });
+      for (const s of seances) await ajouter('prevue', { programme: lire(existant, 'programme', prog.id), cycle: existant.id, phase: s.phase, jour: s.jour, activite: s.activite, salle: '', titre: s.titre, consigne: s.consigne, etapes: s.etapes });
+      message(C.modifie);
+      fini();
+      return;
+    }
     const cycle = await ajouter('cycle', { programme: prog.id, titre: plan.titre.trim(), debut: plan.debut, semaines: plan.semaines, jours: plan.jours, phases: plan.phases, filRouge: plan.filRouge, feux: plan.feux });
     for (const s of seances) await ajouter('prevue', { programme: prog.id, cycle: cycle.id, phase: s.phase, jour: s.jour, activite: s.activite, salle: '', titre: s.titre, consigne: s.consigne, etapes: s.etapes });
     message(C.cree);
@@ -164,7 +198,7 @@ function proposition(racine, plan, retour, fini) {
     h('div.contenu',
       h('section.carte', h('b', { style: 'font-size:18px' }, plan.titre), h('span.petit', `${date(plan.debut, { day: 'numeric', month: 'long' })} · ${plan.semaines} sem. · ${C.seancesN(seances.length)}${plan.filRouge ? ' · ' + C.filRouge + ' : ' + plan.filRouge : ''}`)),
       ...parSemaine.map((ss, w) => h('div.groupe',
-        h('span.titre', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px' }, `${C.semaineN(w + 1)} · ${date(plan.debut + w * 7 * JOUR + JOUR, { day: 'numeric', month: 'short' })}`, h('span.phase', { class: plan.phases[w] }, C.phasesNoms[plan.phases[w]])),
+        h('span.titre', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px' }, `${C.semaineN(w + 1)} · ${date(lundi(plan.debut + w * 7 * JOUR + JOUR), { day: 'numeric', month: 'short' })}`, h('span.phase', { class: plan.phases[w] }, C.phasesNoms[plan.phases[w]])),
         h('div.lignes', ...ss.map(s => h('button.ligne', { on: { click: () => panneau(s.titre, () => [h('ol', { style: 'margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4' }, ...s.etapes.map(e => h('li', e)))]) } },
           h('span', { style: 'width:62px;font-size:13px;color:var(--gris);font-weight:600' }, date(s.jour, { weekday: 'short', day: 'numeric' })),
           h('span.pilule', { class: s.activite, style: 'flex:none' }, picto(PICTOS[s.activite], { taille: 13, trait: 2.2 }), T.seance.activites[s.activite]),
@@ -220,7 +254,7 @@ export function carteCycle(racine, c, ici) {
 }
 
 /** @param {Element} c @param {() => void} apres */
-function enregistrerModele(c, apres) {
+export function enregistrerModele(c, apres) {
   panneau(C.enregistrerModele, fermer => {
     const nom = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', value: String(lire(c, 'titre', '')), maxlength: 60 }));
     return [h('label.champ', C.nomModele, nom),

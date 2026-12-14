@@ -5,6 +5,7 @@
 
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
+import { drapeau } from './tuiles.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
@@ -60,13 +61,13 @@ const jauges = (e) => e.criteres.map((c, k) => {
  */
 export function carteObjectif(racine, retour) {
   const o = objectifActif();
-  if (!o) return h('button.carte-lien.vide-lien', { on: { click: () => editeur(racine, retour) } },
+  if (!o) return h('button.carte-lien.vide-lien', { on: { click: () => editeurObjectif(racine, retour) } },
     h('span.corps', h('b', O.fixer), h('span.petit', O.fixerAide)), h('span.fleche', '+'));
   const etats = etatJalons(jalonsDe(o), mesPassages(), coffre.trouver);
   void cocher(etats);
   const enCours = etats.find(e => e.enCours);
   const ech = Number(lire(o, 'echeance', 0));
-  return h('button.carte.carte-bouton.carte-objectif', { on: { click: () => detail(racine, retour) } },
+  return h('button.carte.carte-bouton.carte-objectif', { on: { click: () => ecranObjectif(racine, retour) } },
     h('h2', O.titre, h('span.petit', ech ? `${O.dIci(date(ech, { day: 'numeric', month: 'short', year: 'numeric' }))} · ${O.jours(joursRestants(ech))}` : '')),
     h('b', { style: 'font-size:18px' }, String(lire(o, 'titre', ''))),
     etats.length > 0 && frise(etats),
@@ -78,29 +79,75 @@ export function carteObjectif(racine, retour) {
 }
 
 /**
- * Détail : l'objectif, ses critères, tous les jalons.
+ * Mon objectif (Q102 à Q104) : carte ocre (titre, échéance, temps restant, critères
+ * avec état), jalons en ligne du temps (drapeau, date, critères, « Bloc n »),
+ * jalon en retard en orange avec « Décaler », objectif atteint → « Fixer le suivant »,
+ * objectifs précédents repliés. ⋯ : Modifier l'objectif · + Jalon · Supprimer.
  * @param {HTMLElement} racine @param {() => void} retour
  */
-function detail(racine, retour) {
+export function ecranObjectif(racine, retour) {
   const o = objectifActif();
-  if (!o) { retour(); return; }
-  const ici = () => detail(racine, retour);
+  if (!o) { editeurObjectif(racine, retour); return; }
+  const ici = () => ecranObjectif(racine, retour);
   const etats = etatJalons(jalonsDe(o), mesPassages(), coffre.trouver);
+  void cocher(etats);
   /** @type {Critere[]} */
   const buts = lire(o, 'criteres', []);
+  const av = buts.map(c => avancementCritere(c, mesPassages(), coffre.trouver));
+  const atteint = buts.length > 0 && av.every(x => x.atteint);
   const ech = Number(lire(o, 'echeance', 0));
+  const mois = ech ? Math.max(0, Math.round(joursRestants(ech) / 30)) : 0;
+  const blocs = coffre.liste('cycle').filter(c => c.carnet === monCarnet()).sort((x, y) => Number(lire(x, 'debut', 0)) - Number(lire(y, 'debut', 0)));
+  const precedents = coffre.liste('objectif').filter(x => x.carnet === monCarnet() && x.id !== o.id);
+  const auj = new Date().setHours(0, 0, 0, 0);
+  const options = () => panneau(O.titre, fermer => [h('div.lignes',
+    h('button.ligne', { on: { click: () => { fermer(); editeurObjectif(racine, ici); } } }, h('span.lib', O.modifierObjectif), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); editeurObjectif(racine, ici); } } }, h('span.lib', O.plusJalon), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); panneau(O.retirer, f => [h('p', { style: 'margin:0;line-height:1.45' }, O.retirerAide),
+      h('button.btn.danger', { on: { click: async () => { for (const j of jalonsDe(o)) await changer(j, { supprime: true }); await changer(o, { supprime: true }); f(); message(O.retire); retour(); } } }, O.retirer)]); } } },
+      h('span.lib', { style: 'color:var(--echec-texte)' }, O.supprimerObjectif)))]);
+  /** Q103 : décaler un jalon en retard (et les suivants si on veut). @param {number} i */
+  const decaler = (i) => panneau(O.decaler, fermer => {
+    const j = etats[i].jalon;
+    const d0 = Number(lire(j, 'date', 0));
+    const c = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(Math.max(Date.now(), d0) + 28 * 86_400_000) }));
+    const suivants = /** @type {HTMLInputElement} */ (h('input', { type: 'checkbox', checked: true }));
+    return [h('label.champ', O.nouvelleDate, c), h('label', { style: 'display:flex;gap:8px;align-items:center;font-size:15px' }, suivants, O.decalerSuivants),
+      h('button.btn.principal', { on: { click: async () => {
+        if (!c.value) return;
+        const n = deIso(c.value), delta = n - d0;
+        await changer(j, { date: n });
+        if (suivants.checked) for (const e of etats.slice(i + 1)) { const d = Number(lire(e.jalon, 'date', 0)); if (d) await changer(e.jalon, { date: d + delta }); }
+        fermer(); ici();
+      } } }, T.enregistrer)];
+  });
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', O.titre),
-      h('button.btn.petit-btn', { on: { click: () => editeur(racine, ici) } }, O.modifier)),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', O.titre), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
-      h('section.carte', h('b', { style: 'font-size:20px' }, String(lire(o, 'titre', ''))),
-        ech > 0 && h('span.petit', `${O.dIci(date(ech, { day: 'numeric', month: 'long', year: 'numeric' }))} · ${O.jours(joursRestants(ech))}`),
-        ...jauges({ jalon: o, criteres: buts, avancement: buts.map(c => avancementCritere(c, mesPassages(), coffre.trouver)), atteint: false, nouveau: false, enCours: true })),
-      etats.length > 0 && h('div.groupe', h('span.titre', O.jalons),
-        ...etats.map((e, i) => h('section.carte', { class: e.enCours ? 'jalon-en-cours' : '' },
-          h('h2', h('span', { style: 'display:flex;align-items:center;gap:8px' }, h('span.pas-jalon', { class: e.atteint ? 'atteint' : e.enCours ? 'en-cours' : '' }, e.atteint ? '✓' : String(i + 1)), String(lire(e.jalon, 'titre', ''))),
-            h('span.petit', [lire(e.jalon, 'date', 0) ? date(Number(lire(e.jalon, 'date', 0)), { day: 'numeric', month: 'short' }) : '', e.atteint ? O.atteint : e.enCours ? O.enCours : O.avenir].filter(Boolean).join(' · '))),
-          ...(e.atteint ? [] : jauges(e))))))));
+      h('section.carte-ocre',
+        h('b.titre-ocre', { style: 'font-size:22px' }, String(lire(o, 'titre', ''))),
+        atteint ? h('b', O.atteintLe(date(Date.now(), { day: 'numeric', month: 'long' })))
+          : ech > 0 && h('span.petit', `${O.dIci(date(ech, { day: 'numeric', month: 'long', year: 'numeric' }))} · ${O.dansMois(mois)}`),
+        ...buts.map((c, k) => h('span', { style: 'font-size:14px;display:flex;justify-content:space-between;gap:8px' }, h('span', texteCritere(c)), h('b', av[k].atteint ? '✓' : O.avance(av[k].blocs, av[k].requis)))),
+        atteint && h('button.btn.blanc', { style: 'align-self:flex-start', on: { click: async () => { await changer(o, { actif: false }); editeurObjectif(racine, retour); } } }, O.fixerSuivant)),
+      etats.length > 0 && h('span.etiquette', O.jalons),
+      ...etats.map((e, i) => {
+        const d = Number(lire(e.jalon, 'date', 0));
+        const retard = !e.atteint && d > 0 && d < auj;
+        const bloc = blocs.find(b => String(lire(b, 'titre', '')) === String(lire(e.jalon, 'titre', '')));
+        const etat = e.atteint ? 'passee' : e.enCours ? 'actuelle' : 'future';
+        return h('section.semaine-fil.jalon-fil', { class: `${etat}${retard ? ' en-retard' : ''}` },
+          h('span.rond-fil', { 'aria-hidden': 'true' }, e.atteint ? '✓' : ''),
+          h('button.carte.jalon-carte', { on: { click: () => editeurObjectif(racine, ici) } },
+            h('span.ligne-titre-carte', h('b', { style: 'display:inline-flex;align-items:center;gap:6px' }, drapeau(), String(lire(e.jalon, 'titre', ''))),
+              h('span.petit', e.atteint && lire(e.jalon, 'atteint', 0) ? O.atteintLe(date(Number(lire(e.jalon, 'atteint', 0)), { day: 'numeric', month: 'short' })) : d ? date(d, { day: 'numeric', month: 'short' }) : '')),
+            ...e.criteres.map((c, k) => h('span', { style: 'font-size:13px;display:flex;justify-content:space-between;gap:8px' }, h('span', texteCritere(c)), h('b', e.atteint || e.avancement[k].atteint ? '✓' : O.avance(e.avancement[k].blocs, e.avancement[k].requis)))),
+            bloc && h('span.petit', T.prog.blocN(blocs.indexOf(bloc) + 1) + (e.enCours ? ` · ${O.enCours}` : '')),
+            retard && h('span.retard', O.enRetard)),
+          retard && h('button.btn.tonal.petit-btn', { style: 'align-self:flex-start', on: { click: () => decaler(i) } }, O.decaler));
+      }),
+      precedents.length > 0 && h('details.precedents', h('summary', O.precedents(precedents.length)),
+        ...precedents.map(p => h('div.ligne', h('span.lib', String(lire(p, 'titre', ''))), h('span.val', lire(p, 'echeance', 0) ? date(Number(lire(p, 'echeance', 0)), { month: 'short', year: 'numeric' }) : '')))))));
 }
 
 /**
@@ -130,7 +177,7 @@ export function editeurCriteres(liste, redessiner) {
  * Éditeur de l'objectif et de ses jalons (nouveau si aucun objectif actif).
  * @param {HTMLElement} racine @param {() => void} retour
  */
-function editeur(racine, retour) {
+export function editeurObjectif(racine, retour) {
   const o = objectifActif();
   const dansUnAn = new Date(); dansUnAn.setFullYear(dansUnAn.getFullYear() + 1);
   const e = {

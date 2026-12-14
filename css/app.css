@@ -558,3 +558,311 @@ html[data-theme="sombre"] .carte-bouton.t-niveau { --th: #8DBBE6; } html[data-th
 .texte-ok { color: #2E7D32; }
 @media (prefers-color-scheme: dark) { html:not([data-theme="clair"]) .texte-ok { color: #6BC07A; } }
 html[data-theme="sombre"] .texte-ok { color: #6BC07A; }
+/* ===== 0.6.2 · toute l'app détaillée (D12 détaillée, règles d'harmonie H1 à H8) ===== */
+/* H1 : bouton principal orange, texte nuit ; H2 : ▶ second anneau orange */
+.btn.principal { background: var(--orange); border-color: var(--orange); color: #261F30; }
+.onglets .bouton-grimper { box-shadow: 0 0 0 5px var(--orange), 0 8px 20px rgba(30,20,30,.35); }
+.onglets button .pastille { width: 44px; }
+.onglets button { font-size: 10.5px; }
+.onglets .place-centre { flex: 0 0 74px; display: flex; justify-content: center; }
+/* grandes tuiles (2 par ligne) */
+.grille-tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grande-tuile { --t: var(--ocre); border: 2px solid var(--t); border-radius: 18px; background: var(--carte); position: relative; overflow: hidden; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; color: var(--encre); font: inherit; min-height: 122px; }
+.grande-tuile::before { content: ''; position: absolute; inset: 0; background: var(--t); opacity: .1; pointer-events: none; }
+.grande-tuile > * { position: relative; }
+.grande-tuile .rond { width: 40px; height: 40px; border-radius: 20px; background: var(--t); color: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; }
+.grande-tuile .titre-tuile { font-size: 16px; line-height: 1.15; }
+.grande-tuile .grand-tuile { font: 800 19px/1.15 var(--chiffres); }
+.grande-tuile .sous { font-size: 12px; color: var(--gris); line-height: 1.3; }
+.grande-tuile.pleine { background: var(--t); color: #fff; }
+.grande-tuile.pleine::before { display: none; }
+.grande-tuile.pleine .rond { background: rgba(255,255,255,.22); }
+.grande-tuile.pleine .sous { color: #fff; opacity: .92; }
+/* H7 : les 7 jours */
+.sept-jours { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 5px; justify-items: center; font: 800 16px/1 var(--chiffres); width: 100%; }
+.sept-jours .sans { color: var(--gris); font-weight: 600; }
+.sept-jours .point-jour { width: 9px; height: 9px; border-radius: 5px; }
+/* H3 : ✎ sur une surface colorée */
+.crayon-nuit { width: 42px; height: 42px; flex: none; border-radius: 12px; border: none; background: var(--barre); color: var(--barre-txt); box-shadow: 0 1px 3px rgba(60,40,20,.25); display: flex; align-items: center; justify-content: center; }
+.drapeau { display: inline-flex; color: var(--ocre-txt); }
+/* Mon profil */
+.entete-profil { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--barre); color: #fff; }
+.initiale-profil { width: 54px; height: 54px; border-radius: 27px; background: var(--orange); color: #fff; display: flex; align-items: center; justify-content: center; font: 800 24px/1 var(--chiffres); flex: none; }
+.entete-profil .corps { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.entete-profil .prenom { font: 800 22px/1.1 var(--chiffres); color: var(--barre-txt); }
+.entete-profil .role { font-size: 13px; color: var(--barre-txt2); }
+.niveau-lien { border: none; background: transparent; color: #fff; font-weight: 700; font-size: 14px; padding: 4px 0; text-align: left; }
+.mes-salles .ligne-titre { display: flex; align-items: center; justify-content: space-between; }
+.mes-salles .ligne-titre b { font-size: 16px; }
+.mini-salles { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.mini-salle { flex: none; width: 108px; min-height: 76px; border-radius: 14px; border: 2px solid rgba(0,0,0,.10); padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; text-align: left; font: inherit; color: #2A2320; }
+.mini-salle b { font-size: 14px; line-height: 1.15; }
+.mini-salle .pilules { display: flex; gap: 4px; flex-wrap: wrap; }
+.ligne.devine .val { opacity: .55; }
+.ligne-devines { flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; }
+.etat-sauvegarde { border: 2px solid var(--orange); }
+/* cartes teintées (sections de Grimpe) */
+.carte-t { --t: var(--ocre); border: 2px solid var(--t); border-radius: 18px; background: var(--carte); overflow: hidden; display: flex; flex-direction: column; }
+.carte-t > .tete-t { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.carte-t > .tete-t::before { content: ''; position: absolute; inset: 0; background: var(--t); opacity: .14; pointer-events: none; }
+.carte-t > .tete-t > * { position: relative; }
+.carte-t > .tete-t .rond { width: 32px; height: 32px; border-radius: 16px; background: var(--t); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+.carte-t > .tete-t b { flex: 1; font-size: 16px; }
+.carte-t > .tete-t .droite { font-size: 13px; color: var(--gris); }
+.carte-t > .corps-t { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+/* carte ocre pleine (bloc, objectif) */
+.carte-ocre { border: none; border-radius: 18px; background: var(--ocre-f); color: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; font: inherit; width: 100%; }
+.carte-ocre .petit { color: #fff; opacity: .92; }
+.carte-ocre .badge { font-size: 11px; font-weight: 800; background: #fff; color: var(--ocre-f); border-radius: 10px; padding: 2px 8px; }
+.carte-ocre .jauge-blanche { height: 7px; border-radius: 4px; background: rgba(255,255,255,.3); overflow: hidden; }
+.carte-ocre .jauge-blanche > span { display: block; height: 100%; background: #fff; border-radius: 4px; }
+.carte-ocre .titre-ocre { font: 800 18px/1.15 var(--chiffres); }
+/* H4 : une personne = carte pleine à sa couleur */
+.carte-personne { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: none; color: #fff; text-align: left; font: inherit; width: 100%; box-shadow: var(--ombre-btn); }
+.carte-personne .initiale-blanche { width: 42px; height: 42px; border-radius: 21px; background: rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; flex: none; }
+.carte-personne .corps { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.carte-personne .corps b { font: 800 19px/1.1 var(--chiffres); }
+/* Programme 0.6.2 */
+.pilule .rond-act { display: none; }
+.ligne-seance { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 13px; border: none; background: var(--carte); box-shadow: var(--ombre-btn); text-align: left; width: 100%; font: inherit; color: var(--encre); }
+.ligne-seance.saute { opacity: .55; }
+.ligne-seance .corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ligne-seance .titre-ligne { display: flex; align-items: center; gap: 6px; }
+.ligne-seance .titre-ligne b { font-size: 15px; }
+.rond-act { width: 16px; height: 16px; border-radius: 50%; flex: none; box-sizing: border-box; }
+.rond-act.fait.bloc { background: var(--bloc); } .rond-act.fait.voie { background: var(--voie); } .rond-act.fait.maison { background: var(--maison); } .rond-act.fait.course { background: var(--course); }
+.rond-act.prevu { border: 2.5px solid var(--gris); background: var(--fond); }
+.rond-act.prevu.bloc { border-color: var(--bloc); } .rond-act.prevu.voie { border-color: var(--voie); } .rond-act.prevu.maison { border-color: var(--maison); } .rond-act.prevu.course { border-color: var(--course); }
+.rond-act.saute { border: 2.5px solid var(--gris); background: var(--fond); }
+.semaine-repliee { display: flex; align-items: center; gap: 8px; padding: 11px 12px; border-radius: 14px; border: none; background: var(--carte); box-shadow: var(--ombre-btn); width: 100%; text-align: left; font: inherit; color: var(--encre); }
+.semaine-repliee .corps { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.semaine-repliee .compte { font-size: 14px; color: var(--gris); }
+.semaine-fil.passee .semaine-repliee b { color: var(--gris); }
+.points-semaine { display: flex; gap: 4px; }
+.points-semaine span { width: 7px; height: 7px; border-radius: 4px; background: var(--creux); }
+.points-semaine .fait.bloc, .points-semaine .prevu.bloc { background: var(--bloc); } .points-semaine .fait.voie, .points-semaine .prevu.voie { background: var(--voie); }
+.points-semaine .fait.maison, .points-semaine .prevu.maison { background: var(--maison); } .points-semaine .fait.course, .points-semaine .prevu.course { background: var(--course); }
+.points-semaine .prevu { opacity: .45; }
+.tete-semaine .ligne-titre { display: flex; align-items: center; gap: 8px; border: none; background: transparent; padding: 0; font: inherit; color: var(--encre); width: 100%; text-align: left; }
+.titre-semaine { flex: 1; font: 800 17px/1.1 var(--chiffres); }
+.cal-semaine .jour .num { font-size: 13px; }
+.cal-semaine .jour { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; padding: 5px 0; border-radius: 10px; }
+.cal-semaine { display: flex; gap: 2px; }
+.cal-semaine .jour .lettre { font-size: 11px; color: var(--gris); font-weight: 600; }
+.cal-semaine .jour.aujourdhui { box-shadow: inset 0 0 0 2px var(--ocre-txt); background: var(--carte); }
+.cal-semaine .jour.aujourdhui .lettre, .cal-semaine .jour.aujourdhui .num { color: var(--ocre-txt); font-weight: 800; }
+.points-jour span { width: 8px !important; height: 8px !important; border-radius: 50% !important; box-sizing: border-box; }
+.points-jour .prevu { background: transparent !important; border: 2px solid var(--gris); }
+.points-jour .prevu.bloc { border-color: var(--bloc); } .points-jour .prevu.voie { border-color: var(--voie); } .points-jour .prevu.maison { border-color: var(--maison); } .points-jour .prevu.course { border-color: var(--course); }
+.points-jour .saute { background: var(--gris) !important; opacity: .6; }
+.semaine-fil .ligne-seance { margin-top: 0; }
+.semaine-fil { display: flex; flex-direction: column; gap: 8px; }
+.apres .pointilles { border: 2px dashed var(--gris); background: transparent; box-shadow: none; }
+/* carte Aujourd'hui */
+.carte-aujourdhui { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--carte); box-shadow: var(--ombre-carte); border: none; border-left: 5px solid var(--orange); text-align: left; font: inherit; color: var(--encre); width: 100%; }
+.carte-aujourdhui.repliee { flex-direction: row; align-items: center; gap: 8px; }
+.carte-aujourdhui.repliee .corps { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.carte-aujourdhui .ligne-titre { display: flex; align-items: center; border: none; background: transparent; padding: 0; font: inherit; color: var(--encre); text-align: left; width: 100%; }
+.badge-rappels { font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 10px; background: var(--rappel); color: var(--action-texte); white-space: nowrap; }
+.ligne-du-jour { display: flex; align-items: center; gap: 8px; border: none; background: transparent; padding: 0; font: inherit; color: var(--encre); text-align: left; width: 100%; }
+.ligne-rappels { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: none; background: var(--rappel); color: var(--action-texte); font: inherit; text-align: left; }
+.rappels-liste { display: flex; flex-direction: column; gap: 6px; }
+.rappels-liste > .ligne { border-radius: 12px; background: var(--fond); }
+.carte-bloc .ligne-titre { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* Pour commencer */
+.pour-commencer { border-left: 5px solid var(--orange); }
+.pour-commencer .ligne-titre { display: flex; align-items: center; }
+.pour-commencer .ligne { padding: 8px 0; }
+.pour-commencer .coche { width: 26px; height: 26px; border-radius: 13px; border: 2.5px solid var(--gris); box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; flex: none; }
+.pour-commencer .fait .coche { background: var(--ok); border-color: var(--ok); color: #fff; }
+.pour-commencer .fait .lib { color: var(--gris); }
+/* vue Mois */
+.tete-mois { display: flex; align-items: center; gap: 8px; }
+.tete-mois b { flex: 1; text-align: center; font: 800 19px/1.1 var(--chiffres); text-transform: capitalize; }
+.cal-mois { padding: 10px 8px; gap: 3px; }
+.ligne-cal { display: grid; grid-template-columns: 30px repeat(7, 1fr); gap: 3px; align-items: stretch; }
+.ligne-cal.entete-cal span { text-align: center; font-size: 11px; color: var(--gris); font-weight: 700; }
+.num-semaine { display: flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--gris); }
+.num-semaine .bande { width: 4px; align-self: stretch; border-radius: 2px; background: transparent; }
+.num-semaine .bande.decharge { background: #F2E2B8; } .num-semaine .bande.respiration { background: #E0B45E; } .num-semaine .bande.base { background: #B8822E; } .num-semaine .bande.construction { background: #8A5614; } .num-semaine .bande.realisation { background: #4A2A08; }
+.jour-mois { min-height: 44px; border-radius: 9px; border: none; background: var(--fond); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: inherit; color: var(--encre); padding: 0; }
+.jour-mois.hors { background: transparent; }
+.jour-mois b { font-size: 13px; }
+.jour-mois.aujourdhui { box-shadow: inset 0 0 0 2px var(--ocre-txt); }
+.jour-mois.aujourdhui b { color: var(--ocre-txt); }
+.jour-mois.choisi { background: var(--rappel); }
+/* en-tête à la couleur de l'activité (séance prévue, passée, bilan) */
+.entete-act { border-radius: 18px; padding: 14px 16px; color: #fff; display: flex; flex-direction: column; gap: 5px; background: var(--bloc); }
+.entete-act.voie { background: var(--voie); } .entete-act.maison { background: var(--maison); } .entete-act.course { background: var(--course); }
+.entete-act .petit { color: #fff; opacity: .92; }
+.entete-act .ligne-titre { display: flex; align-items: center; gap: 8px; }
+.pilule-claire { height: 24px; padding: 0 9px; border-radius: 12px; background: rgba(255,255,255,.22); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; }
+.titre-act { font: 800 24px/1.1 var(--chiffres); }
+.jours-bloc { display: flex; flex-wrap: wrap; gap: 8px; }
+.jour-bloc { display: inline-flex; align-items: center; gap: 4px; }
+.carte-modele .ligne-titre { display: flex; align-items: center; justify-content: space-between; }
+.lien-carte { border: none; background: transparent; padding: 0; font: inherit; color: var(--encre); text-align: left; font-size: 16px; }
+.bande-phases.mini > * { height: 14px; }
+/* personnes en plein : les couleurs claires restent, texte blanc lisible en clair comme en sombre (H4) */
+:root { --gp0: #1F5FA8; --gp1: #B0306A; --gp2: #2F7D4F; --gp3: #B8541A; --gp4: #5B3FA0; --gp5: #7A6200; --gp6: #00708A; --gp7: #7A3B2E; }
+.p0 { --p: var(--gp0); } .p1 { --p: var(--gp1); } .p2 { --p: var(--gp2); } .p3 { --p: var(--gp3); } .p4 { --p: var(--gp4); } .p5 { --p: var(--gp5); } .p6 { --p: var(--gp6); } .p7 { --p: var(--gp7); }
+.entete.groupe { background: var(--p, var(--barre)); }
+.entete.groupe.g0 { --p: var(--gp0); } .entete.groupe.g1 { --p: var(--gp1); } .entete.groupe.g2 { --p: var(--gp2); } .entete.groupe.g3 { --p: var(--gp3); } .entete.groupe.g4 { --p: var(--gp4); } .entete.groupe.g5 { --p: var(--gp5); } .entete.groupe.g6 { --p: var(--gp6); } .entete.groupe.g7 { --p: var(--gp7); }
+.entete.groupe h1, .entete.groupe .icone { color: #fff !important; border-color: #fff; }
+.carte-personne { background: var(--p, var(--lisere)); }
+/* séance : carte du chrono à la couleur de l'activité (Q70), Pause et Repos côte à côte (H6) */
+.carte-chrono { display: flex; align-items: flex-end; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--bloc); color: #fff; }
+.carte-chrono.voie { background: var(--voie); } .carte-chrono.maison { background: var(--maison); } .carte-chrono.course { background: var(--course); }
+.carte-chrono .chrono { color: #fff; }
+.carte-chrono .petit, .carte-chrono .repos { color: #fff; opacity: .92; }
+.boutons-chrono { display: flex; gap: 8px; }
+.btn.contour-blanc { min-height: 40px; padding: 0 12px; border: 2px solid #fff; color: #fff; background: transparent; font-size: 15px; }
+.btn.blanc { min-height: 40px; padding: 0 12px; border: 2px solid #fff; background: #fff; color: #2A2320; font-size: 15px; }
+.au-programme .ligne-titre { display: flex; align-items: center; border: none; background: transparent; padding: 0; min-height: 30px; font: inherit; color: var(--encre); text-align: left; width: 100%; }
+.etape-coche { display: flex; align-items: center; gap: 10px; min-height: 46px; border-top: 1px solid var(--sep); }
+.etape-coche .lib { flex: 1; font-size: 15px; }
+.etape-coche.fait .lib { color: var(--gris); text-decoration: line-through; }
+.etape-coche .coche, .coche { width: 30px; height: 30px; border-radius: 15px; border: 2.5px solid var(--gris); background: transparent; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: #fff; flex: none; padding: 0; }
+.etape-coche.fait .coche { background: var(--ok); border-color: var(--ok); }
+.ligne-salle { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 2px solid rgba(0,0,0,.10); color: #2A2320; font: inherit; text-align: left; }
+.ligne-salle .petit { color: #4A4038; }
+.grille-salles { flex-wrap: wrap; overflow: visible; }
+.mini-salle[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--fond), 0 0 0 5px var(--encre); }
+.chiffres-act { display: flex; justify-content: space-around; gap: 8px; text-align: center; margin-top: 4px; }
+.chiffre-act { display: flex; flex-direction: column; align-items: center; }
+.chiffre-act b { font: 800 24px/1.1 var(--chiffres); }
+.chiffre-act span { font-size: 11px; opacity: .92; }
+.entete-act .btn.contour-blanc.petit-btn { min-height: 32px; font-size: 13px; }
+/* Évolution 0.6.2 */
+.pointilles { border: 2px dashed var(--gris) !important; background: transparent !important; box-shadow: none !important; }
+.carte-objectif-evol .ligne-titre { display: flex; justify-content: space-between; align-items: center; }
+.frise-drapeaux { display: flex; position: relative; margin: 4px 0 2px; }
+.frise-drapeaux::before { content: ''; position: absolute; left: 13px; right: 13px; top: 12px; height: 3px; background: rgba(255,255,255,.45); }
+.frise-drapeaux .pas { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; position: relative; min-width: 0; }
+.frise-drapeaux .pas:first-child { align-items: flex-start; } .frise-drapeaux .pas:last-child { align-items: flex-end; }
+.frise-drapeaux .rond { width: 26px; height: 26px; border-radius: 13px; border: 3px solid #fff; box-sizing: border-box; background: var(--ocre-f); display: flex; align-items: center; justify-content: center; color: var(--ocre-f); font-weight: 900; font-size: 12px; }
+.frise-drapeaux .atteint .rond { background: #fff; }
+.frise-drapeaux .en-cours .rond { border-width: 5px; }
+.frise-drapeaux .nom { display: flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.frise-drapeaux .drapeau { color: #fff; }
+.pour-avancer { border-radius: 12px; background: rgba(255,255,255,.16); padding: 8px 10px; font-size: 13px; line-height: 1.4; }
+.barre-h { display: flex; align-items: center; gap: 8px; }
+.barre-h .lib-h { width: 70px; font-size: 13px; flex: none; }
+.barre-h .piste { flex: 1; }
+.barre-h .fond-h { display: block; height: 16px; border-radius: 5px; position: relative; overflow: hidden; }
+.barre-h .fond-h::before { content: ''; position: absolute; inset: 0; background: var(--carte); opacity: .7; }
+.barre-h .plein-h { display: block; height: 16px; position: relative; border-radius: 5px; }
+.barre-h .val-h { min-width: 44px; text-align: right; font-size: 12px; font-weight: 700; }
+.barres-sem.v2 { height: 136px; align-items: flex-end; }
+.ligne-moyenne { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--encre); opacity: .45; pointer-events: none; }
+.col-sem.choisie .pile { outline: 2px solid var(--encre); outline-offset: 2px; border-radius: 4px; }
+.detail-semaine { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--fond); }
+.repartition { display: flex; height: 22px; border-radius: 6px; overflow: hidden; }
+.repartition .bloc { background: var(--bloc); } .repartition .voie { background: var(--voie); } .repartition .maison { background: var(--maison); } .repartition .course { background: var(--course); }
+.cal-annee { display: flex; flex-direction: column; gap: 4px; }
+.mois-annee { display: flex; align-items: center; gap: 6px; }
+.nom-mois { width: 36px; font-size: 11px; flex: none; }
+.mois-annee .cases { flex: 1; display: grid; grid-template-columns: repeat(31, 1fr); gap: 1.5px; }
+.mois-annee .cases span { height: 9px; border-radius: 2px; background: var(--creux); }
+.mois-annee .cases .hors { background: transparent; }
+.mois-annee .cases .bloc { background: var(--bloc); } .mois-annee .cases .voie { background: var(--voie); } .mois-annee .cases .maison { background: var(--maison); } .mois-annee .cases .course { background: var(--course); }
+.barres-annee { display: flex; gap: 4px; align-items: flex-end; }
+.col-annee { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.col-annee .pile { display: flex; flex-direction: column-reverse; justify-content: flex-start; gap: 1px; width: 100%; max-width: 20px; }
+.col-annee .pile span { display: block; border-radius: 2px; }
+.col-annee .pile .bloc { background: var(--bloc); } .col-annee .pile .voie { background: var(--voie); } .col-annee .pile .maison { background: var(--maison); } .col-annee .pile .course { background: var(--course); }
+.niv-mois { font-size: 10px; font-weight: 800; min-height: 12px; }
+.ligne-titre-carte { display: flex; align-items: center; justify-content: space-between; min-height: 34px; }
+.chiffres-bref { display: flex; justify-content: space-around; text-align: center; }
+.chiffre-bref { display: flex; flex-direction: column; align-items: center; }
+.chiffre-bref b { font: 800 24px/1.1 var(--chiffres); }
+/* Mon objectif : jalons en ligne du temps (Q102) */
+.jalon-carte { border: none; text-align: left; font: inherit; color: var(--encre); width: 100%; }
+.jalon-fil.actuelle .jalon-carte { box-shadow: inset 0 0 0 2.5px var(--ocre), var(--ombre-carte); }
+.jalon-fil.en-retard .rond-fil { background: var(--orange) !important; border-color: var(--orange) !important; }
+.retard { color: #9A5A00; font-weight: 800; font-size: 13px; }
+.precedents summary { font-weight: 700; padding: 12px 14px; border-radius: 14px; background: var(--carte); box-shadow: var(--ombre-btn); color: var(--gris); }
+.entete-salle { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 18px; border: 2px solid rgba(0,0,0,.10); color: #2A2320; }
+.entete-salle .corps { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.entete-salle .corps > b { font: 800 22px/1.1 var(--chiffres); }
+.entete-salle .pilules { display: flex; gap: 6px; }
+.entete-salle .petit { color: #4A4038; }
+.barres-niveaux .col { border: none; background: transparent; padding: 2px 0; font: inherit; color: var(--encre); border-radius: 8px; }
+.barres-niveaux .col.choisie { box-shadow: 0 0 0 2px var(--encre); }
+.entete-prise { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; box-shadow: var(--ombre-carte); }
+/* Bibliothèque (Q111) */
+.famille > .tete-t { border: none; background: transparent; width: 100%; text-align: left; font: inherit; color: var(--encre); }
+.tete-cat { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: transparent; padding: 8px 0; font: inherit; color: var(--encre); text-align: left; }
+.lignes-plates { box-shadow: none; background: transparent; border-radius: 0; }
+.lignes-plates .ligne { padding: 8px 2px; }
+.mon-suivi { border: 2px solid var(--ocre); }
+/* coach (Q115, Q118) */
+.carte-personne .crayon-nuit { width: 38px; height: 38px; }
+.pastille-couleur { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 20px; font-weight: 900; }
+.etape-lien { display: flex; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--carte); box-shadow: var(--ombre-btn); }
+.etape-lien .num { width: 30px; height: 30px; border-radius: 15px; border: 2.5px solid var(--lisere); color: var(--lisere); display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none; box-sizing: border-box; }
+.etape-lien.fait .num { background: var(--ok); border-color: var(--ok); color: #fff; }
+.carte-coach .carte-personne .icone { background: transparent; }
+/* Ouverture sur fond nuit (Q124, H8) */
+.ecran.nuit { background: var(--barre); color: #FAF1DC; min-height: 100vh; min-height: 100dvh; }
+.ecran.nuit .nom { font: 800 40px/1 var(--chiffres); color: var(--barre-txt); text-align: center; }
+.accueil-nuit { flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: calc(60px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom)); min-height: 100vh; min-height: 100dvh; box-sizing: border-box; position: relative; }
+.accueil-nuit h1 { margin: 6px 0 0; font-size: 22px; text-align: center; color: #FAF1DC; }
+.accueil-nuit input { background: rgba(250,241,220,.1); color: #FAF1DC; border: 2px solid var(--barre-txt2); border-radius: 14px; min-height: 52px; padding: 0 14px; font-size: 17px; }
+.retour-nuit { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; color: var(--barre-txt) !important; border-color: var(--barre-txt) !important; background: transparent !important; }
+.etapes-points { display: flex; gap: 6px; justify-content: center; }
+.etapes-points span { width: 8px; height: 8px; border-radius: 4px; background: var(--barre-txt2); opacity: .6; }
+.etapes-points .actif { width: 26px; background: var(--barre-txt); opacity: 1; }
+.etapes-points .fait { background: var(--barre-txt); opacity: 1; }
+.petit-nuit { font-size: 13px; color: var(--barre-txt2); text-align: center; }
+.choix-nuit { display: flex; flex-direction: column; gap: 10px; }
+.choix-nuit button { min-height: 56px; border-radius: 16px; border: 2px solid var(--barre-txt2); background: transparent; color: #FAF1DC; font: inherit; font-weight: 800; font-size: 17px; }
+.choix-nuit button[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: #261F30; }
+.btn.large { width: 100%; min-height: 54px; border-radius: 16px; font-size: 17px; }
+.btn.contour-nuit { border: 2px solid var(--barre-txt2); color: #FAF1DC; background: transparent; }
+.btn.contour-ocre { border: 2px solid var(--barre-txt); color: var(--barre-txt); background: transparent; border-radius: 24px; padding: 0 22px; align-self: center; }
+.ecran.nuit .verrou { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: calc(56px + env(safe-area-inset-top)) 20px calc(36px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 18px; }
+.ecran.nuit .aide { color: var(--barre-txt2); }
+.ecran.nuit .touches button { background: rgba(250,241,220,.12); color: #FAF1DC; border: none; }
+.ecran.nuit .points-code span, .ecran.nuit .point { border-color: #FAF1DC; }
+.ecran.nuit .points span { border-color: #FAF1DC; }
+.ecran.nuit .points span.plein { background: #FAF1DC; }
+.ecran.nuit .touches { grid-template-columns: repeat(3, 80px); gap: 16px 24px; }
+.ecran.nuit .touches button { width: 80px; height: 80px; border-radius: 40px; font: 700 30px/1 var(--chiffres); }
+.ecran.nuit .pave b, .ecran.nuit .pave h2 { color: #FAF1DC; }
+/* Construire un bloc (Q128) */
+.entete-bloc { gap: 10px; }
+.champ-ocre { display: flex; flex-direction: column; gap: 4px; }
+.champ-ocre input, .champ-ocre select { background: rgba(255,255,255,.95); color: var(--encre); border: none; border-radius: 12px; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; }
+.seg-ocre { background: rgba(0,0,0,.18); }
+.seg-ocre button { color: #fff; }
+.seg-ocre button[aria-pressed="true"] { background: #fff; color: var(--ocre-f); }
+.compteurs-ocre { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+.compteurs-ocre b { font: 800 22px/1 var(--chiffres); margin-right: 2px; }
+.btn.contour { border: 2px solid var(--action-texte); color: var(--action-texte); background: transparent; }
+
+/* ocre lisible en texte, clair et sombre */
+:root { --ocre-txt: #7E5612; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --ocre-txt: #E3B45A; } }
+:root[data-theme="sombre"] { --ocre-txt: #E3B45A; }
+
+/* H9 : chaque prise a un anneau fin (rappel du ▶), pour la distinguer du fond même de même couleur */
+:root { --anneau: #A8987F; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --anneau: #8C8070; } }
+:root[data-theme="sombre"] { --anneau: #8C8070; }
+.tuile, .tuile.claire { box-shadow: 0 0 0 2px var(--fond), 0 0 0 3.5px var(--anneau), 0 3px 6px rgba(0,0,0,.18); }
+.tuile.choisie { box-shadow: 0 0 0 3px var(--fond), 0 0 0 6px var(--action); }
+.mini { box-shadow: 0 0 0 1.5px var(--fond), 0 0 0 2.75px var(--anneau); }
+.panneau-noter .mini { box-shadow: 0 0 0 1.5px var(--carte), 0 0 0 2.75px var(--anneau); }
+/* panneau du bloc : sec et ✎ à contour, lisibles en clair et en sombre */
+.btn.resultat.a-contour { background: transparent; border: 2px solid var(--encre); color: var(--encre); }
+.btn.resultat.crayon-ocre { border-color: var(--ocre-txt); color: var(--ocre-txt); }
+.initiale-profil { color: #261F30; }
+.ecran.nuit .erreur, .ecran.nuit [role="alert"] { color: #FFB4A8; }
+
+/* Carte du bloc en aubergine (remarque de Red, 14/12) ; l'objectif reste ocre */
+.carte-ocre.carte-bloc { background: #6B2F5C; }
+.carte-ocre.carte-bloc .badge, .carte-bloc .seg-ocre button[aria-pressed="true"] { color: #6B2F5C; }
+.entete-act .ligne-titre .petit { color: #fff; }
+
+.carte-personne > .zone-carnet { flex: 1; display: flex; align-items: center; gap: 12px; background: transparent; border: none; color: inherit; font: inherit; text-align: left; padding: 0; min-width: 0; }

@@ -15,7 +15,8 @@ import { afficherPrincipal } from './ecrans/principal.js';
 import { chargerEtat, integrer } from './ecrans/sauvegarde.js';
 import { creerCle } from './ecrans/secours.js';
 
-const REVERROUILLAGE_MS = 5 * 60 * 1000;
+/** Q126 : délai de reverrouillage réglable (1, 5, 15 ou 30 min ; 5 par défaut). Réglage sans donnée personnelle. */
+const delaiReverrouillage = () => (Number(localStorage.getItem('grimpred-reverrouillage')) || 5) * 60 * 1000;
 const racine = /** @type {HTMLElement} */ (document.getElementById('app'));
 
 const actions = {
@@ -30,13 +31,13 @@ async function principal() {
   const s = seanceEnCours();
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
   if (s && fin !== null) await changer(s, { fin, finAuto: true });
-  afficherPrincipal(racine, 'seances', actions);
+  afficherPrincipal(racine, 'programme', actions);
 }
 
 async function lancer() {
   theme.appliquer(await theme.lire());
   if (await coffre.etat() === 'neuf') {
-    await demarrer(racine, async (prenom, restaure) => {
+    await demarrer(racine, async (prenom, restaure, choixProfil) => {
       await demanderPersistance();
       if (restaure) {
         // nouveau téléphone : la sauvegarde ouverte devient le carnet (Q16)
@@ -48,7 +49,7 @@ async function lancer() {
       const carnet = nouvelId();
       await ecrireMeta('carnet', carnet);
       fixerCarnet(carnet);
-      await ajouter('profil', { prenom, role: 'grimpeur' });
+      await ajouter('profil', { prenom, role: 'grimpeur', discipline: choixProfil?.discipline ?? 'bloc', coach: choixProfil?.coach ?? false });
       // clé de secours proposée tout de suite, jamais bloquante (rappel sur Aujourd'hui sinon)
       creerCle(racine, { retour: principal, fini: principal, plusTard: principal });
     });
@@ -63,7 +64,7 @@ let cacheDepuis = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { cacheDepuis = Date.now(); return; }
   const m = await coffre.meta();
-  if (coffre.estOuvert() && m && m.mode !== 'sans' && !seanceEnCours() && Date.now() - cacheDepuis > REVERROUILLAGE_MS) {
+  if (coffre.estOuvert() && m && m.mode !== 'sans' && !seanceEnCours() && Date.now() - cacheDepuis > delaiReverrouillage()) {
     actions.verrouiller();
   }
 });
