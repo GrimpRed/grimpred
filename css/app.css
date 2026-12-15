@@ -23,13 +23,13 @@
   --rubrique: #261F30; --chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2710%27%20height%3D%2716%27%20viewBox%3D%270%200%2010%2016%27%3E%3Cpath%20d%3D%27M2%202l6%206-6%206%27%20fill%3D%27none%27%20stroke%3D%27%235E5348%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E");
   /* résultats et santé */
   /* Q139 (14/12) : ✗ et Supprimer en bordeaux, loin du corail du bloc */
-  --ok: #2E7D32; --echec: #8E1B2E; --echec-texte: #8E1B2E; --douleur: #94500F;
-  /* activités */
-  --bloc: #C9483B; --voie: #9A6810; --maison: #5E7323; --course: #2E4A86;
+  --ok: #2E7D32; --echec: #8E1B2E; --echec-texte: #8E1B2E; --douleur: #7A4A1E;
+  /* activités · Q170 (15/12) : voie framboise, course pétrole, prépa vert vif (texte nuit dessus) */
+  --bloc: #C9483B; --voie: #B23A86; --maison: #6A9A1F; --course: #14708F; --sur-maison: #261F30;
   /* programme et objectifs ; semaine */
   --prog: #7B5EA7; --prog-pale: #ECE5F4; --prog-texte: #634A8C; --sarcelle: #1A8A85; --sarcelle-pale: #DDEBE8;
   /* rubriques d'Évolution */
-  --t-niveau: var(--rubrique); --t-semaine: var(--sarcelle); --t-corps: var(--rubrique); --t-histo: var(--rubrique);
+  --t-niveau: var(--rubrique); --t-semaine: #167A76; --t-corps: var(--rubrique); --t-histo: var(--rubrique);
   /* personnes : initiale (g) et carte pleine (gp) */
   /* Q140 (14/12) : 8 pastels ; la carte d'une personne est claire, l'initiale foncée de la même teinte */
   --g0: #8C2F56; --g1: #5A4596; --g2: #2D5F8F; --g3: #2D6E55; --g4: #8F4A22; --g5: #6B5E12; --g6: #4A6330; --g7: #46525F;
@@ -43,8 +43,8 @@
   --encre: #F1E9DD; --gris: #B5A795; --creux: #141110; --anneau: #8C8070; --habituel: #3D352E; /* V10 : un ton plus clair en sombre */
   --barre: #2E2540; --ocre-txt: #E3B45A;
   --action: #EDE3D3; --sur-action: #261F30; --action-texte: #F1E9DD; --rappel: #3A2C17; --rappel-bord: #E8A33C; --rubrique: #4A4160; --chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2710%27%20height%3D%2716%27%20viewBox%3D%270%200%2010%2016%27%3E%3Cpath%20d%3D%27M2%202l6%206-6%206%27%20fill%3D%27none%27%20stroke%3D%27%23B5A795%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E");
-  --echec: #C04A63; --echec-texte: #F0A0AE; --douleur: #E08A2E;
-  --course: #4F6FB0;
+  --echec: #C04A63; --echec-texte: #F0A0AE; --douleur: #F0B48A;
+  --voie: #B23A86; --course: #1E7E9E;
   --prog-pale: #2F2840; --prog-texte: #C2ADE3; --sarcelle-pale: #1E3533;
   --sur-g: #2A2320; --g0: #F2C4D6; --g1: #D9CCF2; --g2: #C4DDF5; --g3: #BFE8D6; --g4: #F7D2B8; --g5: #EFE6A8; --g6: #D4E2BF; --g7: #CFD6DE;
   --ombre-btn: 0 1px 2px rgba(0,0,0,.5); --ombre-carte: 0 2px 8px rgba(0,0,0,.45); --ombre-panneau: 0 8px 28px rgba(0,0,0,.6);
@@ -78,7 +78,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 input.texte, textarea.texte, select.choix-liste, .champ input, .champ select { font-size: 16px; }
 /* B12 : rien ne passe sous l'heure et la batterie */
 body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); z-index: 30; background: var(--barre); }
-.ecran { flex: 1; display: flex; flex-direction: column; min-height: 100dvh; padding-top: 0; }
+.ecran { flex: 1; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding-top: 0; }
 button.col-annee { border: none; background: transparent; padding: 2px 0; border-radius: 6px; font: inherit; color: inherit; min-height: 44px; }
 button.col-annee.choisie { box-shadow: inset 0 0 0 2px var(--t-histo); }
 /* Retours de Red (14/12) : fond nuit sous la barre d'état ; « +n » quand un jour a plus de 3 séances */
@@ -122,7 +122,8 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .choix-nuit { display: flex; flex-direction: column; gap: 10px; }
 .choix-nuit button { min-height: 56px; border-radius: 16px; border: 2px solid var(--barre-txt2); background: transparent; color: #FAF1DC; font: inherit; font-weight: 800; font-size: 17px; }
 .choix-nuit button[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: #261F30; }
-.ecran.nuit .verrou { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: calc(56px + env(safe-area-inset-top)) 20px calc(36px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 18px; }
+.ecran.nuit .verrou { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: calc(40px + env(safe-area-inset-top)) 20px calc(36px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; }
+.ecran.nuit .verrou .titre-pave { color: #FAF1DC; font-size: 17px; font-weight: 700; }
 .ecran.nuit .aide { color: var(--barre-txt2); }
 .ecran.nuit .point { border-color: #FAF1DC; }
 .ecran.nuit .points span { border-color: #FAF1DC; }
@@ -196,7 +197,7 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .bas .btn:not(.principal):not(.douleur):not(.resultat), .btn.neutre, .bas .btn.contour { border: 2.5px solid var(--orange); }
 .bas .btn.resultat.a-contour { border-color: #FAF1DC; border: 2.5px solid var(--orange); color: #FAF1DC; }
 .bas .btn.resultat.crayon-ocre { border-color: var(--barre-txt); border: 2.5px solid var(--orange); color: var(--orange); }
-.bas .btn.douleur { border-color: #E08A2E; background: transparent; border: 3px solid var(--orange); color: var(--orange); }
+.bas .btn.douleur { border-color: var(--douleur); background: transparent; border: 3px solid var(--orange); color: var(--orange); }
 /* en-tête dans le carnet d'un grimpeur : reste une rangée (la classe .groupe sert aussi aux formulaires) */
 .entete.groupe { background: var(--p, var(--barre)); flex-direction: row; gap: 10px; }
 .entete .titre-entete h1 { flex: none; text-align: center; }
@@ -391,17 +392,20 @@ html[data-theme="sombre"] .carte-bouton.t-corps { --th: #EE9488; }
 html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 /* grandes tuiles (2 par ligne) */
 .grille-tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.grande-tuile { --t: var(--ocre); border: 2px solid var(--t); border-radius: 18px; background: var(--carte); position: relative; overflow: hidden; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; color: var(--encre); font: inherit; min-height: 122px; }
-.grande-tuile::before { content: ''; position: absolute; inset: 0; background: var(--t); opacity: .1; pointer-events: none; }
-.grande-tuile > * { position: relative; }
-.grande-tuile .rond { width: 40px; height: 40px; border-radius: 20px; background: var(--t); color: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; }
-.grande-tuile .titre-tuile { font-size: 16px; line-height: 1.15; }
-.grande-tuile .grand-tuile { font: 800 19px/1.15 var(--chiffres); }
-.grande-tuile .sous { font-size: 12px; color: var(--gris); line-height: 1.3; }
+.grande-tuile { --t: var(--ocre); border: 0; border-radius: 18px; background: var(--carte); box-shadow: var(--ombre-carte); position: relative; padding: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; color: var(--encre); font: inherit; height: 132px; overflow: hidden; }
+/* G3 (0.7.1) : pictogramme et titre côte à côte, valeur en gras, détail en petit, même hauteur partout */
+.grande-tuile .tete-tuile { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.grande-tuile .rond { width: 32px; height: 32px; border-radius: 16px; background: #261F30; color: var(--ocre); display: flex; align-items: center; justify-content: center; flex: none; }
+.grande-tuile .titre-tuile { font: 800 17px/1.1 var(--chiffres); min-width: 0; overflow-wrap: anywhere; }
+.grande-tuile .grand-tuile { font: 800 18px/1.15 var(--chiffres); margin-top: 2px; }
+.grande-tuile .sous { font-size: 12px; color: var(--gris); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.grande-tuile .bas-tuile { margin-top: auto; display: flex; gap: 4px; align-items: center; }
+.grande-tuile .bas-tuile .pastille { width: 22px; height: 22px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; font: 800 11px/1 var(--chiffres); }
 .grande-tuile.pleine { background: var(--t); color: #fff; }
-.grande-tuile.pleine::before { display: none; }
-.grande-tuile.pleine .rond { background: rgba(255,255,255,.22); }
+.grande-tuile.pleine .rond { background: #fff; color: var(--t); }
 .grande-tuile.pleine .sous { color: #fff; opacity: .92; }
+.grande-tuile.alerte { background: var(--rappel); box-shadow: inset 0 0 0 2.5px var(--orange), var(--ombre-carte); }
+:root[data-theme="sombre"] .grande-tuile .rond { background: #3A3046; }
 .ligne.devine .val { opacity: .55; }
 /* cartes teintées (sections de Grimpe) */
 .carte-t { --t: var(--ocre); border: 2px solid var(--t); border-radius: 18px; background: var(--carte); overflow: hidden; display: flex; flex-direction: column; }
@@ -1065,3 +1069,66 @@ button.coche::before { z-index: -1; }
 .etape-lien .num { width: 30px; height: 30px; border-radius: 15px; border: 2.5px solid var(--lisere); color: var(--lisere); display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none; box-sizing: border-box; }
 .etape-lien.fait .num { background: var(--ok); border-color: var(--ok); color: #fff; }
 .retour-nuit { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; width: 44px; height: 44px; border-radius: 22px; color: var(--barre-txt) !important; border: 2px solid var(--barre-txt) !important; background: transparent !important; box-shadow: none; } /* V8 : une boîte */
+
+/* Q170 (0.7.1) : la prépa vert vif porte un texte nuit (4,7:1), pas blanc */
+.icone-act.maison, .boite.activite[aria-pressed="true"].maison, .pilule.maison, .entete-act.maison, .rond-initiale.fait.maison, .jours-assistant button.maison { color: var(--sur-maison); }
+/* G2 (0.7.1) : la roue */
+.panneau.roue { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+.roue-tete { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.roue-tete b { flex: 1; text-align: center; font-size: 16px; }
+.btn-texte { background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0 6px; font-weight: 700; color: var(--gris); }
+.btn-texte.ok { color: #8A4F0C; font-weight: 800; }
+:root[data-theme="sombre"] .btn-texte.ok { color: var(--orange); }
+.roue-corps { position: relative; display: flex; gap: 10px; height: 200px; margin-top: 6px; }
+.roue-repere { position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 10px; background: var(--creux); pointer-events: none; }
+.roue-col { position: relative; flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.roue-col::-webkit-scrollbar { display: none; }
+.roue-marge { height: 80px; }
+.roue-item { height: 40px; display: flex; align-items: center; justify-content: center; scroll-snap-align: start; font-size: 17px; color: var(--gris); }
+.roue-item[aria-selected="true"] { color: var(--encre); font-weight: 700; font-size: 19px; }
+.roue-effacer { margin: 8px auto 0; display: block; }
+/* R10 (0.7.1) : carte de la salle avec son graphe (barres par tiers, réussis/total au-dessus, « cot. ») */
+.entete-salle.avec-graphe { flex-direction: column; align-items: stretch; gap: 8px; }
+.entete-salle .titre-salle { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.entete-salle .titre-salle > b { font: 800 21px/1.1 var(--chiffres); flex: 1; }
+.graphe-salle { background: rgba(255,255,255,.62); border-radius: 12px; padding: 10px 8px 8px; display: flex; flex-direction: column; gap: 4px; color: #2A2320; }
+.graphe-salle .barres-niveaux { min-height: 0; align-items: flex-end; }
+.graphe-salle .axe-cot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; width: 26px; flex: none; font-size: 10.5px; color: #5E5348; padding-bottom: 14px; }
+.graphe-salle .col { color: #2A2320; }
+.graphe-salle .nb-col { color: #2A2320; font-size: 10.5px; font-weight: 800; }
+.graphe-salle .eq-col { font-size: 9.5px; color: #5E5348; }
+.graphe-salle .pile-niv { box-shadow: none; max-width: 22px; justify-content: flex-end; }
+.graphe-salle .col.facile .pile-niv { background: #7FAE7455; } .graphe-salle .col.facile .ok { background: #5E9A52; }
+.graphe-salle .col.moyen .pile-niv { background: #E3B45A55; } .graphe-salle .col.moyen .ok { background: #D39A2C; }
+.graphe-salle .col.dur .pile-niv { background: #C2614A55; } .graphe-salle .col.dur .ok { background: #B5503A; }
+.graphe-salle .pile-niv .ok { display: block; width: 100%; }
+.legende-salle { border-top: 1px solid rgba(60,40,20,.18); margin-top: 4px; padding-top: 7px; display: flex; flex-direction: column; gap: 6px; }
+.legende-tiers { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: #5E5348; }
+.legende-tiers i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.legende-tiers i.facile { background: #5E9A52; } .legende-tiers i.moyen { background: #D39A2C; } .legende-tiers i.dur { background: #B5503A; }
+/* G7 (0.7.1) : une rangée de petits boutons occupe toute la largeur */
+.rangee-pleine { display: flex; gap: 6px; width: 100%; }
+.rangee-pleine > * { flex: 1 1 0; min-width: 0; }
+.rangee-pleine > .icone { flex: none; }
+.graphe-salle .puce.petite { min-height: 40px; padding: 0 4px; font-size: 12.5px; justify-content: center; white-space: nowrap; color: #2A2320; border-color: #2A2320; background: transparent; }
+.graphe-salle .puce.petite[aria-pressed="true"] { background: #261F30; color: #fff; }
+.filtre-liste { min-height: 44px; border: 0; border-radius: 12px; background: var(--carte); box-shadow: var(--ombre-btn); font-weight: 700; font-size: 13.5px; line-height: 1.2; padding: 4px 8px; color: var(--encre); }
+.marque.jamais { width: 16px; min-width: 16px; height: 16px; left: calc(50% - 8px); top: -8px; padding: 0; background: var(--fond); box-shadow: inset 0 0 0 2px var(--gris); border: 2px solid var(--fond); }
+.tuile .bas-tuile:has(.sect-tuile) { align-self: stretch; }
+.sect-tuile { font-weight: 800; }
+.rond-couleur { width: 36px; height: 36px; min-width: 36px; border-radius: 18px; border: 0; flex: 0 0 36px !important; }
+.rond-couleur[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--carte), 0 0 0 5px var(--encre); }
+.carte-salle { min-height: 60px; }
+.carte-salle .corps-salle { padding: 8px 14px; gap: 2px; }
+.carte-salle .corps-salle b { font: 800 17px/1.15 var(--chiffres); }
+/* R11, R12 (0.7.1) : « Léa B. » sans initiale ; l'état du lien en couleur foncée de la personne */
+.carte-personne .corps .nom-personne { font: 800 20px/1.1 var(--chiffres); }
+.carte-personne .corps .etat-personne { font: 700 12px/1.3 Inter, system-ui, sans-serif; opacity: .85; }
+.carte-personne .corps > span { font-size: 12.5px; }
+.fiche-personne { cursor: default; }
+/* Q170 : sur la prépa vert vif, le texte du chrono et des boutons passe en nuit */
+.carte-chrono.maison, .carte-chrono.maison .chrono, .carte-chrono.maison .petit, .carte-chrono.maison .repos { color: var(--sur-maison); }
+.carte-chrono.maison .btn:not(.btn-repos) { color: var(--sur-maison); border-color: var(--sur-maison); }
+.carte-chrono.maison .btn.btn-repos { color: var(--sur-maison); }
+.entete-act.maison .icone, .entete-act.maison .petit, .entete-act.maison h1, .entete-act.maison b { color: var(--sur-maison); border-color: var(--sur-maison); }

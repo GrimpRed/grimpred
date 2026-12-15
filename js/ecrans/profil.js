@@ -9,10 +9,10 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { changer, monCarnet, proprietaire } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { versSuivant } from '../noyau/progres.js';
 import { joursHabituels } from '../noyau/assistant.js';
 import { etatJalons, joursRestants } from '../noyau/plan.js';
-import { grandeTuile, septJours, crayon, ICO } from './tuiles.js';
+import { grandeTuile, septJours, crayon, pastilles, ICO } from './tuiles.js';
+import { anneesDepuis } from '../noyau/personne.js';
 import { estCoach, grimpeurs, ecranGrimpeurs, ecranMonCoach } from './coach.js';
 import { objectifActif, jalonsDe, ecranObjectif, editeurObjectif } from './objectif.js';
 import { ecranSalles, nouvelleSalle as nouvelleSalleDepuis, COULEURS_SALLES } from './salles.js';
@@ -51,13 +51,11 @@ export function ongletProfil(racine, nav) {
   const p = profilDu(c);
   const prenom = String((p && lire(p, 'prenom', '')) || '');
   const passages = coffre.liste('passage').filter(x => x.carnet === c);
-  /** @type {Record<string, string>} */
-  const dep = p ? lire(p, 'niveauDepart', {}) : {};
-  const niveaux = /** @type {const} */ (['bloc', 'voie']).map(d => {
-    const v = versSuivant(d, passages, coffre.trouver);
-    const n = v.niveau ?? dep[d] ?? '';
-    return n ? `${T.seance.activites[d]} ${n}` : '';
-  }).filter(Boolean).join(' · ');
+  // Étiquette (0.7.1) : plus de raccourci « Bloc 6A · Voie 5a › » ; ce qui décrit la personne
+  const ans = p ? anneesDepuis(String(lire(p, 'debutEscalade', ''))) : null;
+  const nc = p ? String(lire(p, 'niveauCoach', '')) : '';
+  const discP = p ? String(lire(p, 'discipline', '')) : '';
+  const ligne2 = [T.infos.niveaux[/** @type {'debutant'} */ (nc)], { bloc: 'Bloc', voie: 'Voie', deux: 'Bloc et voie' }[discP]].filter(Boolean).join(' · ');
   const coach = estCoach();
   const photo = p ? String(lire(p, 'photo', '')) : '';
 
@@ -68,8 +66,8 @@ export function ongletProfil(racine, nav) {
     h('span.corps',
       // F10 : sans prénom, on invite à l'ajouter plutôt que de répéter « Mon profil »
       prenom ? h('b.prenom', prenom) : h('button.niveau-lien', { on: { click: () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'infos') } }, `${P.ajoutePrenom} ›`),
-      h('span.role', coach ? P.grimpeurCoach : P.grimpeur),
-      niveaux && h('button.niveau-lien', { on: { click: nav.evolution } }, `${niveaux} ›`)));
+      h('span.role', [coach ? P.grimpeurCoach : P.grimpeur, ans !== null ? T.infos.ansEscalade(ans) : ''].filter(Boolean).join(' · ')),
+      ligne2 && h('span.role', { style: 'opacity:.8;font-size:12.5px' }, ligne2)));
 
   // Mes infos : les jours habituels (la discipline et le niveau sont déjà dans l'en-tête)
   const j = joursDe(c);
@@ -87,10 +85,14 @@ export function ongletProfil(racine, nav) {
   }
   // Mon coach / Mes grimpeurs
   const liensCoach = coffre.liste('lien').filter(l => l.carnet === proprietaire() && String(lire(l, 'role', '')) === 'coach' && !lire(l, 'fin', false));
+  const gs = grimpeurs();
   const quatrieme = coach
-    ? grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.groupe, titre: T.coach.mesGrimpeurs, grand: P.nGrimpeurs(grimpeurs().length), onclick: () => ecranGrimpeurs(racine, nav.revenir), nom: 'grimpeurs' })
+    ? grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.groupe, titre: P.grimpeurs, grand: P.nGrimpeurs(gs.length), nom: 'grimpeurs',
+      sous: gs.map(g => String(lire(g, 'prenom', ''))).join(' · '),
+      bas: pastilles(gs.map(g => { const k = Number(lire(g, 'couleur', 0)) % 8; return { lettre: String(lire(g, 'prenom', '?'))[0]?.toUpperCase() ?? '?', fond: `var(--gp${k})`, encre: `var(--g${k})` }; })),
+      onclick: () => ecranGrimpeurs(racine, nav.revenir) })
     : grandeTuile({
-      teinte: 'var(--rubrique)', ico: ICO.groupe, titre: liensCoach.length > 1 ? P.mesCoachs : T.coach.monCoach, nom: 'coach',
+      teinte: 'var(--rubrique)', ico: ICO.groupe, titre: liensCoach.length > 1 ? P.coachs : P.coach, nom: 'coach',
       grand: liensCoach.length > 1 ? P.nCoachs(liensCoach.length) : liensCoach.length ? String(lire(liensCoach[0], 'prenom', '')) : P.aucunCoach,
       sous: liensCoach.length === 1 && lire(liensCoach[0], 'dernierEnvoi', 0) ? P.envoyeIlYa('', Math.floor((Date.now() - Number(lire(liensCoach[0], 'dernierEnvoi', 0))) / 86_400_000)).replace(/^ · /, '') : '',
       onclick: () => ecranMonCoach(racine, nav.revenir)
@@ -105,11 +107,12 @@ export function ongletProfil(racine, nav) {
     h('div.contenu',
       entete,
       h('div.grille-tuiles',
-        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.profil, titre: P.mesInfos, grand: h('span', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b.grand-tuile', P.nJoursSemaine(nbJours)), septJours(j.jours.map(x => x[0] ?? ''))), onclick: () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'infos'), nom: 'infos' }),
-        grandeTuile({ teinte: 'var(--prog)', ico: ICO.cible, titre: P.monObjectif, grand: objGrand, sous: objSous, onclick: () => o ? ecranObjectif(racine, nav.revenir) : editeurObjectif(racine, nav.revenir), nom: 'objectif' }),
-        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.salle, titre: P.mesSalles, nom: 'salles',
-          grand: h('span', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b.grand-tuile', P.nSalles(salles.length)), salles.length > 0 && h('span.carres-salles', ...salles.slice(0, 6).map(s => h('span', { style: `background:${couleurDe(s)}` })))),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.profil, titre: P.infos, grand: P.nJoursSemaine(nbJours),
+          bas: septJours(j.jours.map(x => x[0] ?? '')), onclick: () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'infos'), nom: 'infos' }),
+        grandeTuile({ teinte: 'var(--prog)', plein: true, ico: ICO.cible, titre: P.objectif, grand: objGrand, sous: objSous, onclick: () => o ? ecranObjectif(racine, nav.revenir) : editeurObjectif(racine, nav.revenir), nom: 'objectif' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.salle, titre: P.salles, nom: 'salles', grand: P.nSalles(salles.length),
           sous: salles.map(s => String(lire(s, 'nom', ''))).join(' · '),
+          bas: pastilles(salles.map(s => ({ lettre: String(lire(s, 'nom', '?'))[0]?.toUpperCase() ?? '?', fond: couleurDe(s) }))),
           onclick: () => salles.length ? ecranSalles(racine, nav.revenir) : nouvelleSalleDepuis(racine, nav.revenir) }),
         quatrieme))
   ];

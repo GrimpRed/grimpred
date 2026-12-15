@@ -7,7 +7,8 @@ import { panneauResultat } from './passage.js';
 import { premiereReussite } from '../noyau/calculs.js';
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
-import { crayon } from './tuiles.js';
+import { crayon, section } from './tuiles.js';
+import { roue } from './roue.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
@@ -34,7 +35,14 @@ export const secteursDe = (idSalle, d) => coffre.liste('secteur').filter(s => li
   .sort((a, b) => Number(lire(a, 'ordre', 0)) - Number(lire(b, 'ordre', 0)));
 
 /** Couleurs des cartes de salle (claires, texte foncé). */
-export const COULEURS_SALLES = ['#F2D98A', '#E8C3E1', '#C6D3F0', '#CFE3BE', '#F5C9B4', '#D9D0F0'];
+export const COULEURS_SALLES = ['#F2D98A', '#E8C3E1', '#C6D3F0', '#CFE3BE', '#F5C9B4', '#D9D0F0', '#BFE8D6', '#CFD6DE'];
+/** Couleur de la carte d'une salle : choisie, sinon d'après son rang alphabétique. @param {Element} salle */
+export function couleurSalle(salle) {
+  const toutes = coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr'));
+  return String(lire(salle, 'couleurCarte', '')) || COULEURS_SALLES[Math.max(0, toutes.findIndex(x => x.id === salle.id)) % COULEURS_SALLES.length];
+}
+/** Q174 : repère court d'un secteur (S1…), proposé d'office, modifiable. @param {Element} sct */
+export const repereDe = (sct) => String(lire(sct, 'repere', '')) || String(lire(sct, 'nom', '')).slice(0, 3);
 
 
 /**
@@ -71,11 +79,12 @@ export function ongletSalles(racine, revenir) {
         const ds = disciplinesDe(s);
         const nb = blocsDe(s.id).filter(b => !lire(b, 'archive', false)).length;
         const ech = ds.map(d => { const e = echelleDe(s, d); return estCommune(e) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${e[0]?.n ?? ''} à ${e[e.length - 1]?.n ?? ''}`; }).join(' · ');
-        // 0.6.1 (Red) : chaque salle a sa couleur ; le petit ✎ modifie l'échelle.
-        return h('div.carte-salle', { style: `background:${COULEURS_SALLES[i % COULEURS_SALLES.length]}` },
+        // R7 (0.7.1) : cartes basses, une ligne sous le nom ; ✎ = modifier toute la salle (R8)
+        void i;
+        return h('div.carte-salle', { style: `background:${couleurSalle(s)}` },
           h('button.corps-salle', { on: { click: () => ficheSalle(racine, s.id, revenir) } },
-            h('b', String(lire(s, 'nom', ''))), h('span', { style: 'font-size:14px;color:#3E4348' }, `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb)}`), h('span', { style: 'font-size:12px;color:#4A4F55' }, ech)),
-          crayon(S.modifierSalle(String(lire(s, 'nom', ''))), () => ecranEchelle(racine, s.id, ds[0], revenir))); // V11 : H3 partout
+            h('b', String(lire(s, 'nom', ''))), h('span', { style: 'font-size:12.5px;color:#3E4348' }, `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb)} · ${ech}`)),
+          crayon(S.modifierSalle(String(lire(s, 'nom', ''))), () => ecranModifierSalle(racine, s.id, revenir)));
       }),
       // F9 : recevoir une salle passe par Outils › Ouvrir un fichier (Q108)
       h('button.btn.ajout.moyen', { on: { click: () => nouvelleSalle(racine, revenir) } }, S.ajouter),
@@ -97,29 +106,49 @@ function enBref(groupes, vue, ici) {
   const cotes = vue.cotes ?? [];
   const deux = groupes.length > 1;
   const sigle = (/** @type {Discipline} */ d) => d === 'bloc' ? 'B' : 'V';
+  // Q173 B : trois couleurs par tiers de l'échelle de la salle
+  const tiers = (/** @type {number} */ i, /** @type {number} */ nb) => i < nb / 3 ? 'facile' : i < 2 * nb / 3 ? 'moyen' : 'dur';
   const bas = (/** @type {{blocs: Element[], echelle: Niveau[], d: Discipline}} */ g) => {
     const etats = g.blocs.map(b => ({ b, e: etat(b) }));
-    const parNiveau = g.echelle.map(x => { const l = etats.filter(y => lire(y.b, 'niveau') === x.n); return { x, ok: l.filter(y => y.e === 'ok').length, projet: l.filter(y => y.e === 'projet').length, jamais: l.filter(y => y.e === 'jamais').length, tot: l.length }; });
+    const parNiveau = g.echelle.map(x => { const l = etats.filter(y => lire(y.b, 'niveau') === x.n); return { x, ok: l.filter(y => y.e === 'ok').length, tot: l.length }; });
     const max = Math.max(1, ...parNiveau.map(p => p.tot));
-    return h('div.barres-niveaux', { style: `--a:var(--${g.d})`, role: 'group', 'aria-label': parNiveau.map(p => `${p.x.n} : ${p.tot}`).join(', ') },
-      deux && h('span.sigle-barres', { class: g.d }, sigle(g.d)),
-      ...parNiveau.map(p => { const cle = `${g.d}:${p.x.n}`; const choisie = cotes.includes(cle);
-        return h('button.col', { class: choisie ? 'choisie' : '', 'aria-pressed': String(choisie), 'aria-label': `${p.x.n} : ${p.tot}`, on: { click: () => ici({ cotes: choisie ? cotes.filter(c => c !== cle) : [...cotes, cle] }) } },
-          h('span.pile-niv', { style: `height:${p.tot ? Math.max(8, p.tot / max * 100) : 0}px` },
-            p.jamais ? h('span.jamais', { style: `flex:${p.jamais}` }) : null, p.projet ? h('span.projet', { style: `flex:${p.projet}` }) : null, p.ok ? h('span.ok', { style: `flex:${p.ok}` }) : null),
+    return h('div.barres-niveaux', { role: 'group', 'aria-label': parNiveau.map(p => `${p.x.n} : ${p.ok} réussis sur ${p.tot}`).join(', ') },
+      h('span.axe-cot', { 'aria-hidden': 'true' }, deux ? h('span.sigle-barres', { class: g.d }, sigle(g.d)) : null, h('b', S.cotCourt)),
+      ...parNiveau.map((p, i) => { const cle = `${g.d}:${p.x.n}`; const choisie = cotes.includes(cle);
+        return h('button.col', { class: `${tiers(i, parNiveau.length)}${choisie ? ' choisie' : ''}`, 'aria-pressed': String(choisie), 'aria-label': `${p.x.n} : ${p.ok} sur ${p.tot}`, on: { click: () => ici({ cotes: choisie ? cotes.filter(c => c !== cle) : [...cotes, cle] }) } },
+          h('span.nb-col', p.tot ? `${p.ok}/${p.tot}` : '0'),
+          h('span.pile-niv', { style: `height:${p.tot ? Math.max(8, p.tot / max * 90) : 0}px` }, p.ok ? h('span.ok', { style: `height:${100 * p.ok / p.tot}%` }) : null),
           h('b.cote-col', p.x.n.length > 3 ? p.x.n.slice(0, 3) : p.x.n),
-          h('span.nb-col', p.tot ? String(p.tot) : ''),
-          !estCommune(g.echelle) && h('span.petit', { style: 'font-size:10px' }, `≈${p.x.eq}`)); }));
+          !estCommune(g.echelle) && h('span.eq-col', `≈${p.x.eq}`)); }));
   };
-  return h('section.carte.en-bref',
-    h('h2', S.enBref, h('span.petit', S.nbBlocs(tous.length))),
+  const ech0 = groupes[0].echelle, nb = ech0.length;
+  const plage = (/** @type {string} */ t) => { const l = ech0.filter((_, i) => tiers(i, nb) === t).map(x => x.n); return l.length > 1 ? `${l[0]} à ${l[l.length - 1]}` : l[0] ?? ''; };
+  return h('div.graphe-salle',
     ...groupes.map(bas),
-    h('span.petit', S.enBrefLegende),
-    h('div.filtres', { role: 'group', 'aria-label': S.enBref }, ...(/** @type {const} */ ([['ok', `✓ ${S.reussisCourt} ${n('ok')}`], ['projet', `✗ ${S.essayesCourt} ${n('projet')}`], ['jamais', `○ ${S.jamaisCourt} ${n('jamais')}`]])).map(([k, l]) =>
-      h('button.puce', { 'aria-pressed': String(vue.filtre === k), on: { click: () => ici({ filtre: vue.filtre === k ? '' : k }) } }, l))));
+    // G4 : la légende et les filtres sous un trait, en petit
+    h('div.legende-salle',
+      h('span.legende-tiers', h('span', h('i.facile'), plage('facile')), h('span', h('i.moyen'), plage('moyen')), h('span', h('i.dur'), plage('dur')), h('span', S.pleinReussis)),
+      // G7 : la rangée de petits boutons occupe toute la largeur
+      h('div.rangee-pleine', { role: 'group', 'aria-label': S.enBref }, ...(/** @type {const} */ ([['ok', `✓ ${S.reussisCourt} ${n('ok')}`], ['projet', `✗ ${S.projetsCourt} ${n('projet')}`], ['jamais', `○ ${S.jamaisTres} ${n('jamais')}`]])).map(([k, l]) =>
+        h('button.puce.petite', { 'aria-pressed': String(vue.filtre === k), on: { click: () => ici({ filtre: vue.filtre === k ? '' : k }) } }, l)))));
 }
 
 /** @typedef {{discipline?: Discipline|'deux', secteur?: string, demontes?: boolean, filtre?: string, cotes?: string[]}} VueSalle */
+
+/**
+ * B14 (0.7.1) : la marque d'une tuile hors séance — ✓n réussites, ✗n essais sans réussite, rond vide jamais tenté.
+ */
+function marquesDesBlocs() {
+  const mesPs = coffre.liste('passage').filter(p => p.carnet === monCarnet());
+  /** @param {Element} b */
+  return (b) => {
+    const ps = mesPs.filter(p => lire(p, 'bloc') === b.id);
+    const ok = ps.filter(p => lire(p, 'resultat') === 'ok').length;
+    if (ok) return h('span.marque.ok', { 'aria-hidden': 'true' }, ok > 1 ? `✓${ok}` : '✓');
+    if (ps.length) return h('span.marque.echec', { 'aria-hidden': 'true' }, ps.length > 1 ? `✗${ps.length}` : '✗');
+    return h('span.marque.jamais', { 'aria-hidden': 'true' });
+  };
+}
 
 /** État de chaque bloc pour le carnet ouvert : réussi, essayé (projet) ou jamais tenté. */
 function etatsDesBlocs() {
@@ -214,60 +243,36 @@ export function ficheSalle(racine, id, retour, vue = {}) {
   const rang = (/** @type {Element} */ b) => { const g = groupes.findIndex(x => x.d === discDe(b)); return g * 1000 + groupes[g].echelle.findIndex(x => x.n === lire(b, 'niveau')); };
   const visibles = tous.filter(b => !lire(b, 'archive', false) && (!secteur || lire(b, 'secteur', '') === secteur) && (!vue.filtre || etatDe(b) === vue.filtre) && (!cotes.length || cotes.includes(`${discDe(b)}:${lire(b, 'niveau')}`)))
     .sort((a, b) => rang(a) - rang(b));
-  const tuileDe = (/** @type {Element} */ b) => tuile(b, echelleDe(salle, discDe(b)), { onclick: () => ficheBloc(racine, b.id, () => ici({})), marque: lesDeux ? h('span.sigle-tuile', { class: discDe(b) }, discDe(b) === 'bloc' ? 'B' : 'V') : undefined });
+  const marqueDe = marquesDesBlocs();
+  const sects = new Map(coffre.liste('secteur').filter(x => lire(x, 'salle') === id).map(x => [x.id, repereDe(x)]));
+  const tuileDe = (/** @type {Element} */ b) => { const t = tuile(b, echelleDe(salle, discDe(b)), { onclick: () => ficheBloc(racine, b.id, () => ici({})), marque: marqueDe(b), secteur: sects.get(String(lire(b, 'secteur', ''))) ?? '' });
+    if (lesDeux) t.append(h('span.sigle-tuile', { class: discDe(b) }, discDe(b) === 'bloc' ? 'B' : 'V'));
+    return t; };
   const demontes = tous.filter(b => lire(b, 'archive', false));
 
-  // Q105 : ⋯ de la salle = Modifier (nom, couleur de la carte, secteurs) · Partager · Archiver
-  const options = () => panneau(String(lire(salle, 'nom', '')), fermer => [h('div.lignes',
-    h('button.ligne', { on: { click: () => { fermer(); renommer(); } } }, h('span.lib', S.renommer), h('span.val', '›')),
-    h('button.ligne', { on: { click: () => { fermer(); couleurCarte(); } } }, h('span.lib', S.couleurCarte), h('span.val', '›')),
-    h('button.ligne', { on: { click: () => { fermer(); ajouterSecteur(); } } }, h('span.lib', S.ajouterSecteur), h('span.val', '›')),
-    h('button.ligne', { on: { click: () => { fermer(); partager(); } } }, h('span.lib', S.partager), h('span.val', '›')),
-    h('button.ligne', { on: { click: async () => { fermer(); await changer(salle, { archive: !lire(salle, 'archive', false) }); message(lire(salle, 'archive', false) ? S.archivee : S.desarchivee); retour(); } } }, h('span.lib', lire(salle, 'archive', false) ? S.desarchiver : S.archiver), h('span.val', '›')),
-    h('button.ligne', { on: { click: () => { fermer(); retirer(); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, S.retirer)))]);
-  const couleurCarte = () => panneau(S.couleurCarte, fermer => [h('div.mini-salles.grille-salles', ...COULEURS_SALLES.map(c => h('button.mini-salle', { style: `background:${c}`, 'aria-label': c, 'aria-pressed': String(String(lire(salle, 'couleurCarte', '')) === c), on: { click: async () => { await changer(salle, { couleurCarte: c }); fermer(); ici({}); } } }, h('b', String(lire(salle, 'nom', ''))))))]);
+  // R8 (0.7.1) : ⋯ et ✎ ouvrent « Modifier la salle » (tout au même endroit)
+  const options = () => ecranModifierSalle(racine, id, () => ici({}));
   // Q107 : démonter tout un secteur d'un coup (l'historique des essais est gardé)
   const demonterSecteur = () => panneau(S.demonterSecteur, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, S.demonterSecteurAide),
     h('button.btn.danger', { on: { click: async () => { for (const b of tous.filter(x => lire(x, 'secteur', '') === secteur && !lire(x, 'archive', false))) await changer(b, { archive: true }); fermer(); message(S.secteurDemonte); ici({}); } } }, S.demonterSecteurOui)]);
-  const renommer = () => panneau(S.renommer, fermer => {
-    const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 40, value: String(lire(salle, 'nom', '')) }));
-    return [h('label.champ', S.nom, c), h('button.btn.principal', { on: { click: async () => { if (c.value.trim()) { await changer(salle, { nom: c.value.trim() }); fermer(); ici({}); } } } }, T.enregistrer)];
-  });
-  const ajouterSecteur = () => panneau(S.ajouterSecteur, fermer => {
-    const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 20, placeholder: `S${secteurs.length + 1}` }));
-    return [h('label.champ', S.nomSecteur, c), h('button.btn.principal', { on: { click: async () => {
-      const s = await ajouter('secteur', { salle: id, discipline: d, nom: c.value.trim() || `S${secteurs.length + 1}`, ordre: secteurs.length });
-      fermer(); ici({ secteur: s.id });
-    } } }, S.creer)];
-  });
-  const retirer = () => panneau(S.retirer, fermer => [
-    h('p', { style: 'margin:0' }, S.retirerAide),
-    h('button.btn.danger', { on: { click: async () => { const r = await supprimer([salle]); fermer(); retour(); message(S.salleRetiree, { annuler: async () => { await r(); retour(); } }); } } }, S.retirerOui)
-  ]);
-  const partager = async () => {
-    const texte = exporterSalle(salle, coffre.liste('secteur').filter(s => lire(s, 'salle') === id), blocsDe(id).filter(b => !lire(b, 'archive', false)));
-    const nom = String(lire(salle, 'nom', 'salle')).normalize('NFD').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-') || 'salle';
-    const r = await fichiers.partager(`${nom}.grimpred-salle.json`, texte);
-    if (r === 'telecharge') message(S.fichierPret);
-  };
-
+  const nbOk = tous.filter(b => !lire(b, 'archive', false) && etatDe(b) === 'ok').length;
+  const libSecteur = secteur ? `${repereDe(/** @type {Element} */ (secteurs.find(x => x.id === secteur)))}${lire(/** @type {Element} */ (secteurs.find(x => x.id === secteur)), 'nom', '') ? ' · ' + lire(/** @type {Element} */ (secteurs.find(x => x.id === secteur)), 'nom', '') : ''}` : S.tous;
+  const cotesCourantes = groupes.flatMap(g => g.echelle.map(x => ({ v: `${g.d}:${x.n}`, t: `${lesDeux ? (g.d === 'bloc' ? 'Bloc ' : 'Voie ') : ''}${x.n}${estCommune(g.echelle) ? '' : ' · ≈' + x.eq}` })));
+  const libCote = cotes.length === 1 ? (cotesCourantes.find(x => x.v === cotes[0])?.t ?? cotes[0]) : cotes.length > 1 ? S.nCotes(cotes.length) : S.toutes;
+  // R10 (0.7.1, Q172 B) : bandeau de l'app sans répéter le nom ; carte à la couleur de la salle avec le graphe
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', String(lire(salle, 'nom', ''))), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.salle), h('button.icone', { 'aria-label': S.modifierSalle(String(lire(salle, 'nom', ''))), on: { click: options } }, '⋯')),
     h('div.contenu',
-      h('section.entete-salle', { style: `background:${String(lire(salle, 'couleurCarte', '')) || COULEURS_SALLES[Math.max(0, coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr')).findIndex(x => x.id === id)) % COULEURS_SALLES.length]}` },
-        h('span.corps', h('b', String(lire(salle, 'nom', ''))),
-          h('span.pilules', ...ds.map(x => h('span.pilule', { class: x }, picto(PICTOS[x], { taille: 12, trait: 2.2 }), x === 'bloc' ? 'Bloc' : 'Voie'))),
-          h('span.petit', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`))),
-        crayon(S.echelleTitre(d), () => ecranEchelle(racine, id, d, () => ici({})))),
+      h('section.entete-salle.avec-graphe', { style: `background:${couleurSalle(salle)}` },
+        h('span.titre-salle', h('b', String(lire(salle, 'nom', ''))), h('span.petit', [ds.map(x => x === 'bloc' ? 'Bloc' : 'Voie').join(' · '), S.nbBlocs(tous.filter(b => !lire(b, 'archive', false)).length), S.reussisN(nbOk)].join(' · '))),
+        enBref(groupes, vue, ici) ?? h('span.petit', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`))),
       ds.length > 1 && h('div.segments', { role: 'group', 'aria-label': S.disciplines },
         ...ds.map(x => h('button', { 'aria-pressed': String(!lesDeux && x === d), on: { click: () => ici({ discipline: x, secteur: '', cotes: [], filtre: '' }) } }, x === 'bloc' ? 'Blocs' : 'Voies')),
         h('button', { 'aria-pressed': String(lesDeux), on: { click: () => ici({ discipline: 'deux', secteur: '', cotes: [], filtre: '' }) } }, S.lesDeux)),
-      enBref(groupes, vue, ici),
-      // V6 (0.6.5) : le ⋯ du secteur au bout de la rangée des secteurs
-      secteurs.length > 0 && h('div.rangee-secteurs',
-        h('div.segments', { role: 'group', 'aria-label': S.secteurs, style: 'overflow-x:auto;flex:1;min-width:0' },
-          h('button', { 'aria-pressed': String(!secteur), on: { click: () => ici({ secteur: '' }) } }, S.tout),
-          ...secteurs.map(s => h('button', { 'aria-pressed': String(s.id === secteur), on: { click: () => ici({ secteur: s.id }) } }, String(lire(s, 'nom', ''))))),
+      // Filtres Cotation ▾ · Secteur ▾ (roue, G2), toute la largeur (G7)
+      h('div.rangee-pleine.filtres-salle',
+        h('button.filtre-liste', { on: { click: () => roue(S.cotation, [{ valeurs: [{ v: '', t: S.toutes }, ...cotesCourantes], choix: cotes.length === 1 ? cotes[0] : '' }], ([v]) => ici({ cotes: v ? [String(v)] : [] })) } }, `${S.cotation} : ${libCote} ▾`),
+        secteurs.length > 0 && h('button.filtre-liste', { on: { click: () => roue(S.secteur, [{ valeurs: [{ v: '', t: S.tous }, ...secteurs.map(x => ({ v: x.id, t: `${repereDe(x)}${lire(x, 'nom', '') && lire(x, 'nom', '') !== repereDe(x) ? ' · ' + lire(x, 'nom', '') : ''}` }))], choix: secteur }], ([v]) => ici({ secteur: String(v) })) } }, `${S.secteur} : ${libSecteur} ▾`),
         secteur && h('button.icone', { 'aria-label': S.optionsSecteur, on: { click: demonterSecteur } }, '⋯')),
       h('div.grille',
         ...visibles.map(tuileDe),
@@ -279,6 +284,73 @@ export function ficheSalle(racine, id, retour, vue = {}) {
         vue.demontes && h('div.corps-repli', h('div.grille', ...demontes.map(tuileDe))))),
     h('div.bas.rangee',
       h('button.btn.ajout', { on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.plusBlocBtn : S.plusVoieBtn))));
+}
+
+/**
+ * R8 (0.7.1) : Modifier la salle, tout au même endroit (G1) : Salle (nom, couleur, disciplines) ·
+ * Échelle(s) · Secteurs (repère court + nom, Q174) · Partage et archives.
+ * @param {HTMLElement} racine @param {string} id @param {() => void} retour
+ */
+export function ecranModifierSalle(racine, id, retour) {
+  const salle = coffre.trouver(id);
+  if (!salle) { retour(); return; }
+  const ici = () => ecranModifierSalle(racine, id, retour);
+  const ds = disciplinesDe(salle);
+  const nom = String(lire(salle, 'nom', ''));
+  /** @param {string} lib @param {string} val @param {() => void} f @param {string} [aide] */
+  const ligne = (lib, val, f, aide) => h('button.ligne', { on: { click: f } }, h('span.lib', lib, aide ? h('span.petit', aide) : null), h('span.val', (val ? val + ' ' : '') + '›'));
+  /** @param {string} titre @param {string} val @param {number} max @param {(v: string) => Promise<void>} f */
+  const texte = (titre, val, max, f) => panneau(titre, fermer => {
+    const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: max, value: val }));
+    return [h('label.champ', titre, c), h('button.btn.principal', { on: { click: async () => { fermer(); await f(c.value.trim()); ici(); } } }, T.enregistrer)];
+  });
+  const couleur = couleurSalle(salle);
+  const tousSecteurs = (/** @type {Discipline} */ d) => secteursDe(id, d);
+  const ajouterSecteur = (/** @type {Discipline} */ d) => { const n = tousSecteurs(d).length + 1;
+    panneau(S.ajouterSecteur, fermer => {
+      const r = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 4, value: `S${n}` }));
+      const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 30, placeholder: S.nomSecteurExemple }));
+      return [h('label.champ', S.repere, r), h('label.champ', S.nomSecteur, c), h('p.petit', S.repereAide),
+        h('button.btn.principal', { on: { click: async () => { await ajouter('secteur', { salle: id, discipline: d, repere: r.value.trim() || `S${n}`, nom: c.value.trim(), ordre: n - 1 }); fermer(); ici(); } } }, S.creer)];
+    }); };
+  const modifierSecteur = (/** @type {Element} */ x) => panneau(S.secteur, fermer => {
+    const r = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 4, value: repereDe(x) }));
+    const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 30, value: String(lire(x, 'nom', '')) === repereDe(x) ? '' : String(lire(x, 'nom', '')) }));
+    return [h('label.champ', S.repere, r), h('label.champ', S.nomSecteur, c),
+      h('button.btn.principal', { on: { click: async () => { await changer(x, { repere: r.value.trim() || repereDe(x), nom: c.value.trim() }); fermer(); ici(); } } }, T.enregistrer),
+      h('button.btn.danger.moyen', { on: { click: async () => { await changer(x, { supprime: true }); fermer(); ici(); } } }, S.retirerSecteur)];
+  });
+  const partager = async () => {
+    const t = exporterSalle(salle, coffre.liste('secteur').filter(x => lire(x, 'salle') === id), blocsDe(id).filter(b => !lire(b, 'archive', false)));
+    const f = nom.normalize('NFD').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-') || 'salle';
+    const r = await fichiers.partager(`${f}.grimpred-salle.json`, t);
+    if (r === 'telecharge') message(S.fichierPret);
+  };
+  const echelleTexte = (/** @type {Discipline} */ d) => { const e = echelleDe(salle, d); return estCommune(e) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${e[0]?.n ?? ''} à ${e[e.length - 1]?.n ?? ''}`; };
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.modifierTitre)),
+    h('div.contenu',
+      section(`salle:${id}:salle`, S.salle, [nom, ds.map(x => x === 'bloc' ? 'Bloc' : 'Voie').join(' · ')].join(' · '), () => [
+        ligne(S.nom, nom, () => texte(S.nom, nom, 40, async v => { if (v) await changer(salle, { nom: v }); })),
+        h('div.ligne', { style: 'flex-direction:column;align-items:stretch;gap:8px;padding:10px 0' }, h('span.lib', S.couleurCarte),
+          h('div.rangee-pleine', ...COULEURS_SALLES.map(c => h('button.rond-couleur', { style: `background:${c}`, 'aria-label': c, 'aria-pressed': String(c === couleur), on: { click: async () => { await changer(salle, { couleurCarte: c }); ici(); } } })))),
+        ligne(S.disciplines, ds.map(x => x === 'bloc' ? 'Bloc' : 'Voie').join(' · '), () => panneau(S.disciplines, fermer => (/** @type {Array<[string, Discipline[]]>} */ ([['Bloc', ['bloc']], ['Voie', ['voie']], [S.lesDeux, ['bloc', 'voie']]])).map(([l, v]) =>
+          h('button.boite', { 'aria-pressed': String(v.length === ds.length && v.every(x => ds.includes(x))), style: 'min-height:48px', on: { click: async () => {
+            /** @type {Record<string, Niveau[]>} */
+            const ech = { ...lire(salle, 'echelles', {}) };
+            for (const x of v) if (!ech[x]?.length) ech[x] = niveauxDuModele(x === 'bloc' ? 'fontainebleau' : 'francaise', x);
+            await changer(salle, { disciplines: v, echelles: ech }); fermer(); ici(); } } }, l))))]),
+      section(`salle:${id}:echelle`, ds.length > 1 ? S.echelles : S.echelleTitre(ds[0]), ds.map(echelleTexte).join(' · '), () =>
+        ds.map(x => ligne(S.echelleTitre(x), echelleTexte(x), () => ecranEchelle(racine, id, x, ici)))),
+      ...ds.map(x => section(`salle:${id}:secteurs:${x}`, ds.length > 1 ? S.secteursDe(x) : S.secteurs, tousSecteurs(x).length ? tousSecteurs(x).map(repereDe).join(' · ') : S.aucunSecteur, () => [
+        ...tousSecteurs(x).map(sc => ligne(repereDe(sc), String(lire(sc, 'nom', '')) === repereDe(sc) ? '' : String(lire(sc, 'nom', '')), () => modifierSecteur(sc))),
+        h('button.ligne', { on: { click: () => ajouterSecteur(x) } }, h('span.lib', { style: 'font-weight:800' }, S.plusSecteur))])),
+      section(`salle:${id}:partage`, S.partageArchives, '', () => [
+        ligne(S.partager, '', partager, S.partageAide),
+        ligne(lire(salle, 'archive', false) ? S.desarchiver : S.archiver, '', async () => { await changer(salle, { archive: !lire(salle, 'archive', false) }); message(lire(salle, 'archive', false) ? S.archivee : S.desarchivee); ici(); }),
+        h('button.ligne', { on: { click: () => panneau(S.retirer, fermer => [h('p', { style: 'margin:0' }, S.retirerAide),
+          h('button.btn.danger', { on: { click: async () => { const r = await supprimer([salle]); fermer(); retour(); message(S.salleRetiree, { annuler: async () => { await r(); retour(); } }); } } }, S.retirerOui)]) } },
+          h('span.lib', { style: 'color:var(--echec-texte)' }, S.retirer))]))));
 }
 
 /**
@@ -380,7 +452,7 @@ export function panneauBloc(o, fini) {
   const champNom = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: 30, value: b ? String(lire(b, 'nom', '')) : '' }));
   const champCouloir = /** @type {HTMLInputElement} */ (h('input', { type: 'text', inputmode: 'numeric', maxlength: 4, value: b ? String(lire(b, 'couloir', '')) : '' }));
   const selSecteur = /** @type {HTMLSelectElement} */ (h('select.choix-liste', { 'aria-label': S.secteur, on: { change: (/** @type {Event} */ e) => { etat.secteur = /** @type {HTMLSelectElement} */ (e.target).value; } } },
-    h('option', { value: '' }, S.sansSecteur), ...secteurs.map(s => h('option', { value: s.id, selected: s.id === etat.secteur }, String(lire(s, 'nom', ''))))));
+    h('option', { value: '' }, S.sansSecteur), ...secteurs.map(s => h('option', { value: s.id, selected: s.id === etat.secteur }, [repereDe(s), String(lire(s, 'nom', '')) !== repereDe(s) ? String(lire(s, 'nom', '')) : ''].filter(Boolean).join(' · ')))));
 
   panneau(b ? S.modifierBloc(o.discipline) : S.nouveauBloc(o.discipline), fermer => [
     h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', S.couleur, h('span.petit', { style: 'font-weight:400;margin-left:6px' }, S.nuanceAide)), zCouleurs, zNuances),

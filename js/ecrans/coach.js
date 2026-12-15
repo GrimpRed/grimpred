@@ -8,7 +8,9 @@ import * as fichiers from '../adaptateurs/fichiers.js';
 import { ajouterChezMoi, changer, monCarnet, proprietaire, choisirCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { nouvelId } from '../noyau/ids.js';
-import { carteT } from './tuiles.js';
+import { grandeTuile, section, ICO } from './tuiles.js';
+import { sectionsInfos, resumePersonne, ligne as ligneInfo, ligneLue, saisir } from './infos.js';
+import { nomCourt } from '../noyau/personne.js';
 import { etatJalons } from '../noyau/plan.js';
 import { creerIdentite, fiche, lireFiche, quatreMots, chiffrerEnvoi, lireEnvoi, dechiffrerEnvoi, aEnvoyer, aAccepter } from '../noyau/echange.js';
 
@@ -33,8 +35,6 @@ export const grimpeurDe = (c) => grimpeurs().find(g => lire(g, 'carnetId', '') =
 /** Prénom affiché d'un carnet. @param {string} c */
 export const nomDuCarnet = (c) => c === proprietaire() ? K.monCarnet : String(lire(grimpeurDe(c) ?? /** @type {any} */ ({ champs: {} }), 'prenom', '?'));
 const initiale = (/** @type {string} */ p) => (p.trim()[0] ?? '?').toUpperCase();
-const ICO_GROUPE = 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 1 0 0-5M18 15c2 .5 3 2 3 5';
-const ICO_CADENAS = 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4';
 
 /** L'identité de ce téléphone (créée au premier besoin, gardée dans le coffre : Q36). */
 async function identite() {
@@ -113,9 +113,13 @@ export function ecranGrimpeurs(racine, retour) {
         // Q165 : douleur récente (si partagée) et jalon en cours sur la carte
         const dl = douleurRecente(c);
         const jl = jalonEnCours(c);
+        // R11 (0.7.1) : plus d'initiale ; « Léa B. », puis âge, années d'escalade, niveau ; puis l'état du lien
+        const vg = (/** @type {string} */ k, /** @type {any} */ d = '') => lire(g, k, d);
+        const rp = resumePersonne(vg);
         return h('button.carte-personne', { class: `p${Number(lire(g, 'couleur', 0)) % 8}`, 'aria-label': `${String(lire(g, 'prenom', ''))} : ${K.ouvrirPage}`, on: { click: () => pageGrimpeur(racine, g.id, ici) } },
-          h('span.initiale-blanche', initiale(String(lire(g, 'prenom', '')))),
-          h('span.corps', h('b', String(lire(g, 'prenom', ''))), h('span', [etatLien, lire(g, 'mineur', false) ? K.mineurAccord : ''].filter(Boolean).join(' · ')), h('span', ds ? K.derniereSeance(date(ds)) : K.aucuneSeance),
+          h('span.corps', h('b.nom-personne', nomCourt(String(lire(g, 'prenom', '')), String(lire(g, 'nom', '')))),
+            [rp.age !== null ? T.infos.ans(rp.age) : '', rp.ans !== null ? T.infos.ansEscalade(rp.ans) : '', rp.niveau].filter(Boolean).length > 0 && h('span', [rp.age !== null ? T.infos.ans(rp.age) : '', rp.ans !== null ? T.infos.ansEscalade(rp.ans) : '', rp.niveau].filter(Boolean).join(' · ')),
+            h('b.etat-personne', [etatLien, ds ? K.derniereSeance(date(ds)) : K.aucuneSeance].join(' · ')),
             jl && h('span', K.jalonCarte(jl)), dl && h('b.douleur-carte', K.douleurCarte(dl.zone, dl.i))),
           h('span.fleche', '›'));
       }))));
@@ -237,25 +241,77 @@ export function pageGrimpeur(racine, id, retour) {
       h('span.rond-acces', picto(ico, { taille: 20 })), h('b', titre), h('span.petit', resume), h('span.ouvrir', `${K.ouvrir} ›`));
   const sous = [l ? (lire(l, 'depuis', 0) ? K.relieDepuisLe(date(Number(lire(l, 'depuis', 0)))) : K.relie) : K.sansAppCourt,
     lire(g, 'mineur', false) && accord ? K.accordDe(accord.nom, accord.date) : ''].filter(Boolean).join(' · ');
+  const vg = (/** @type {string} */ k, /** @type {any} */ d = '') => lire(g, k, d);
+  const rp = resumePersonne(vg);
+  void s; void ligne; void gros;
+  // R12 (0.7.1) : même style que la salle — bandeau de l'app, carte à sa couleur, quatre tuiles
   afficher(racine, h('section.ecran',
-    h('header.entete', { class: `groupe g${Number(lire(g, 'couleur', 0)) % 8}` },
-      h('button.icone', { 'aria-label': T.retour, on: { click: revenir } }, '‹'),
-      h('div.titre-entete', h('h1.grand', prenom), h('span.sous-titre', sous)),
-      h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: revenir } }, '‹'), h('h1', K.grimpeur), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
-      h('div.deux-acces',
-        gros('programme', T.onglets.programme, aVenir ? K.prevuesAVenir(aVenir) : K.rienDePrevu, PICTOS.seances),
-        gros('evolution', T.onglets.evolution, K.seancesSemaine(cetteSemaine), PICTOS.progres)),
-      !l && h('div.rappel-carte', h('b', K.sansAppTitre(prenom)), h('span', K.sansAppTiens)),
-      carteT('var(--rubrique)', ICO_GROUPE, K.lien, l ? K.relie : K.sansAppCourt,
-        l && ligne(K.dernierEnvoi, lire(l, 'dernierEnvoi', 0) ? date(Number(lire(l, 'dernierEnvoi', 0))) : '—'),
-        l && ligne(K.dernierRecu, lire(l, 'dernierRecu', 0) ? date(Number(lire(l, 'dernierRecu', 0))) : '—'),
-        l ? h('button.btn.principal', { on: { click: () => preparerEnvoi(l, false, ici) } }, K.envoyerA(prenom))
-          : h('button.btn.tonal', { on: { click: () => ecranRelier(racine, ici, { existant: g }) } }, K.relierExistant),
-        h('span.petit', l ? K.envoyerAide : K.sansAppAide)),
-      l && carteT('var(--douleur)', ICO_CADENAS, K.cequIlPartage, K.cestLuiQuiChoisit,
-        ligne(T.seance.douleur, (/** @type {any} */ (s))?.douleurs ? K.oui : K.non), ligne(K.mesures, (/** @type {any} */ (s))?.mesures ? K.oui : K.non), ligne(K.notes, (/** @type {any} */ (s))?.notes ? K.oui : K.non)))));
+      h('section.carte-personne.fiche-personne', { class: `p${Number(lire(g, 'couleur', 0)) % 8}` },
+        h('span.corps', h('b.nom-personne', nomCourt(prenom, String(vg('nom', '')))),
+          h('span', [rp.age !== null ? T.infos.ans(rp.age) : '', rp.ans !== null ? T.infos.ansEscalade(rp.ans) : '', rp.niveau].filter(Boolean).join(' · ') || K.infosAComplete),
+          h('b.etat-personne', sous))),
+      h('div.grille-tuiles',
+        grandeTuile({ teinte: 'var(--rubrique)', ico: PICTOS.seances, titre: T.onglets.programme, grand: aVenir ? K.prevuesAVenir(aVenir) : K.rienDePrevu, sous: K.ouvrirSonProgramme, onclick: () => entrer('programme'), nom: 'programme' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: PICTOS.progres, titre: T.onglets.evolution, grand: K.seancesSemaine(cetteSemaine), sous: K.ouvrirSonEvolution, onclick: () => entrer('evolution'), nom: 'evolution' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.profil, titre: K.infos, grand: [rp.age !== null ? T.infos.ans(rp.age) : '', rp.ans !== null ? T.infos.ansCourt(rp.ans) : ''].filter(Boolean).join(' · ') || '—',
+          sous: [rp.niveau, lire(g, 'mineur', false) ? K.mineurAccordCourt : ''].filter(Boolean).join(' · '), onclick: () => ecranInfosGrimpeur(racine, g.id, ici), nom: 'infos' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.reglages, titre: K.reglages, grand: l ? K.lienEtPartage : K.sansAppCourt,
+          sous: l ? [`${T.seance.douleur.toLowerCase()} ${(/** @type {any} */ (s))?.douleurs ? K.oui : K.non}`, `${K.mesures.toLowerCase()} ${(/** @type {any} */ (s))?.mesures ? K.oui : K.non}`, `${K.notes.toLowerCase()} ${(/** @type {any} */ (s))?.notes ? K.oui : K.non}`].join(' · ') : K.relierExistant,
+          onclick: () => ecranReglagesGrimpeur(racine, g.id, ici), nom: 'reglages' })))));
 }
+
+/**
+ * Infos d'un grimpeur (R12) : tenues par le coach, sur sa fiche (registre du coach).
+ * @param {HTMLElement} racine @param {string} id @param {() => void} retour
+ */
+function ecranInfosGrimpeur(racine, id, retour) {
+  const g = coffre.trouver(id);
+  if (!g) { retour(); return; }
+  const ici = () => ecranInfosGrimpeur(racine, id, retour);
+  const sauver = async (/** @type {Record<string, unknown>} */ x) => { await changer(g, x); ici(); };
+  const accord = /** @type {{nom: string, date: string}|null} */ (lire(g, 'accordParent', null));
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', K.infosDe(String(lire(g, 'prenom', ''))))),
+    h('div.contenu',
+      ...sectionsInfos({ cle: `grimpeur:${id}`, v: (k, d = '') => lire(g, k, d), sauver, niveauModifiable: true, pourCoach: true }),
+      section(`grimpeur:${id}:mineur`, K.mineur, lire(g, 'mineur', false) ? K.mineurAccordCourt : K.non, () => [
+        h('button.ligne', { role: 'switch', 'aria-checked': String(!!lire(g, 'mineur', false)), on: { click: () => sauver({ mineur: !lire(g, 'mineur', false) }) } },
+          h('span.lib', K.mineur), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(!!lire(g, 'mineur', false)) })),
+        lire(g, 'mineur', false) && ligneInfo(K.accordParent, accord ? K.accordDe(accord.nom, accord.date) : '—', () => saisir(K.accordParent, accord?.nom ?? '', x => sauver({ accordParent: { nom: x, date: accord?.date ?? aujourdhuiIso() } })))]))));
+}
+
+/**
+ * Réglages du carnet d'un grimpeur (R12) : lien et envoi, ce qu'il partage, modifier, retirer.
+ * @param {HTMLElement} racine @param {string} id @param {() => void} retour
+ */
+function ecranReglagesGrimpeur(racine, id, retour) {
+  const g = coffre.trouver(id);
+  if (!g) { retour(); return; }
+  const ici = () => ecranReglagesGrimpeur(racine, id, retour);
+  const c = String(lire(g, 'carnetId', ''));
+  const l = lienVers(c);
+  const prenom = String(lire(g, 'prenom', ''));
+  /** @type {Sante|undefined} */
+  const s = l ? lire(l, 'santeRecue', undefined) : undefined;
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', K.reglagesDe(prenom))),
+    h('div.contenu',
+      section(`reglages:${id}:lien`, K.lien, l ? K.relie : K.sansAppCourt, () => [
+        l && ligneLue(K.dernierEnvoi, lire(l, 'dernierEnvoi', 0) ? date(Number(lire(l, 'dernierEnvoi', 0))) : '—'),
+        l && ligneLue(K.dernierRecu, lire(l, 'dernierRecu', 0) ? date(Number(lire(l, 'dernierRecu', 0))) : '—'),
+        l ? ligneInfo(K.envoyerA(prenom), '', () => preparerEnvoi(l, false, ici), K.envoyerAide)
+          : ligneInfo(K.relierExistant, '', () => ecranRelier(racine, ici, { existant: g }), K.sansAppAide)]),
+      l && section(`reglages:${id}:partage`, K.cequIlPartage, K.cestLuiQuiChoisit, () => [
+        ligneLue(T.seance.douleur, (/** @type {any} */ (s))?.douleurs ? K.oui : K.non), ligneLue(K.mesures, (/** @type {any} */ (s))?.mesures ? K.oui : K.non), ligneLue(K.notes, (/** @type {any} */ (s))?.notes ? K.oui : K.non)]),
+      section(`reglages:${id}:carnet`, K.carnet, '', () => [
+        ligneInfo(K.modifier, K.prenomCouleur, () => modifierGrimpeur(g, ici)),
+        h('button.ligne', { on: { click: () => panneau(K.retirer, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, K.retirerAide(prenom)),
+          h('button.btn.danger', { on: { click: async () => { await retirerCarnet(c); f2(); message(K.retire(prenom)); quitterCarnet(); retour(); } } }, K.retirerOui)]) } },
+          h('span.lib', { style: 'color:var(--echec-texte)' }, K.retirer))]))));
+}
+
 /** Ouvre la page du grimpeur d'un carnet (rappels du coach, Q116). @param {HTMLElement} racine @param {string} c @param {() => void} retour */
 export function pageDuCarnet(racine, c, retour) {
   const g = grimpeurDe(c);

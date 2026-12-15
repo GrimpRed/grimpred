@@ -60,7 +60,8 @@ export const T = {
   onglets: { profil: 'Mon profil', evolution: 'Évolution', programme: 'Programme', outils: 'Outils', seances: 'Programme', commencer: 'Commencer une séance', reprendre: (/** @type {string} */ d) => `Reprendre la séance en cours (${d})` },
   profil: {
     ajoutePrenom: 'Ajoute ton prénom',
-    titre: 'Mon profil', mesInfos: 'Mes infos', monObjectif: 'Mon objectif', mesJours: 'Mes jours', mesSalles: 'Mes salles', lesDeux: 'Les deux',
+    titre: 'Mon profil', infos: 'Infos', objectif: 'Objectif', salles: 'Salles', grimpeurs: 'Grimpeurs', coach: 'Coach', coachs: 'Coachs', joursCourts: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+    mesInfos: 'Mes infos', monObjectif: 'Mon objectif', mesJours: 'Mes jours', mesSalles: 'Mes salles', lesDeux: 'Les deux',
     grimpeur: 'Grimpeur', grimpeurCoach: 'Grimpeur et coach', aFixer: 'À fixer', jalon: (/** @type {number} */ i, /** @type {number} */ n) => `jalon ${i}/${n}`,
     joursHabituels: (/** @type {number} */ n) => n === 0 ? 'aucun jour habituel' : `${n} jour${n > 1 ? 's' : ''} habituel${n > 1 ? 's' : ''}`,
     devines: 'Devinés d\'après tes séances', confirmer: 'Confirmer', repos: 'Repos', jusqua4: 'jusqu\'à 4 activités par jour',
@@ -72,9 +73,12 @@ export const T = {
     aucuneSalle: 'Ajoute ta première salle', infosSous: (/** @type {string} */ s, /** @type {string} */ d) => [s, d].filter(Boolean).join(' · ')
   },
   outils: {
-    titre: 'Outils', biblio: 'Bibliothèque d\'exercices', biblioSous: (/** @type {number} */ n, /** @type {number} */ m) => `${n} fiches · ${m} maîtrisée${m > 1 ? 's' : ''}`,
-    sauvegarde: 'Sauvegarde', ouvrir: 'Ouvrir un fichier', ouvrirSous: 'sauvegarde, salle, fiche, envoi, Grimpe', donnees: 'Mes données', donneesSous: 'CSV · tout effacer',
-    reglages: 'Réglages', reglagesSous: 'apparence, ouverture', aFaire: (/** @type {number} */ n) => `à faire · ${n} changement${n > 1 ? 's' : ''}`
+    titre: 'Outils', exercices: 'Exercices', nFiches: (/** @type {number} */ n) => `${n} fiches`, exercicesSous: (/** @type {number} */ m) => `${m} maîtrisée${m > 1 ? 's' : ''}`,
+    jamaisFaite: 'Jamais faite', sauvegardeSous: 'chiffrée, avec ta clé de secours', ouvrirCourt: 'Ouvrir', unFichier: 'Un fichier', donneesCourt: 'Données', exportCsv: 'Export CSV',
+    reglagesGrand: 'Apparence', modeEmploi: 'Mode d\'emploi',
+    biblio: 'Bibliothèque d\'exercices', biblioSous: (/** @type {number} */ n, /** @type {number} */ m) => `${n} fiches · ${m} maîtrisée${m > 1 ? 's' : ''}`,
+    sauvegarde: 'Sauvegarde', ouvrir: 'Ouvrir un fichier', ouvrirSous: 'sauvegarde, salle, fiche, envoi, Grimpe', donnees: 'Mes données', donneesSous: 'en clair · tout effacer',
+    reglages: 'Réglages', reglagesSous: 'code, verrou, écran allumé', aFaire: (/** @type {number} */ n) => `à faire · ${n} changement${n > 1 ? 's' : ''}`
   },
   reprise: {
     titre: 'Reprendre Grimpe', fichier: 'Fichier de Grimpe', exporte: (/** @type {string} */ d) => `exporté le ${d}`,
@@ -94,6 +98,9 @@ export const T = {
     rien: 'Rien de nouveau : tout était déjà là.'
   },
   coach: {
+    grimpeur: 'Grimpeur', infos: 'Infos', reglages: 'Réglages', lienEtPartage: 'Lien et partage', carnet: 'Carnet', accordParent: 'Accord du parent',
+    mineurAccordCourt: 'mineur · accord parent', infosAComplete: 'infos à compléter', infosDe: (/** @type {string} */ p) => `Infos · ${p}`, reglagesDe: (/** @type {string} */ p) => `Réglages · ${p}`,
+    ouvrirSonProgramme: 'son programme, ses blocs', ouvrirSonEvolution: 'son niveau, ses semaines',
     bilanGroupeACompleter: 'Bilan de groupe à compléter', bilansGroupe: 'Bilans du groupe', bilansGroupeAide: 'Un bilan par grimpeur ; chacun reste « à compléter » tant qu\'il n\'est pas fait.', bilanFait: 'fait ✓', aCompleter: 'à compléter',
     plusGrimpeurAide: 'avec ou sans l\'app ; mineur avec l\'accord d\'un parent', relieRecu: (/** @type {string} */ r) => `relié · ${r}`, ilYaJours: (/** @type {number} */ j) => j <= 0 ? 'reçu aujourd\'hui' : `reçu il y a ${j} j`,
     aRelier: 'à relier', mineurAccord: 'mineur, accord du parent', derniereSeance: (/** @type {string} */ d) => `dernière séance : ${d}`, ficheDe: (/** @type {string} */ p) => `Fiche de ${p}`,
@@ -275,7 +282,10 @@ export const T = {
   objectif: {
     modifierObjectif: 'Modifier l\'objectif', supprimerObjectif: 'Supprimer l\'objectif', decaler: 'Décaler', nouvelleDate: 'Nouvelle date',
     decalerSuivants: 'Décaler aussi les jalons suivants', atteintLe: (/** @type {string} */ d) => `atteint le ${d}`, dansMois: (/** @type {number} */ m) => m <= 0 ? 'ce mois-ci' : `dans ${m} mois`,
-    fixerSuivant: 'Fixer le suivant ›', enRetard: 'en retard', precedents: (/** @type {number} */ n) => `Objectifs précédents (${n})`,
+    fixerSuivant: 'Fixer le suivant ›', passes: (/** @type {number} */ n) => `Objectifs passés · ${n}`, aVenirN: (/** @type {number} */ n) => `Objectifs à venir · ${n}`,
+    enCoursMaj: 'EN COURS', pourAvancer: 'Pour avancer :', plusAVenir: '+ Objectif à venir', plusAVenirTitre: 'Objectif à venir',
+    suivantEnCours: (/** @type {string} */ t) => `Objectif atteint : « ${t} » est maintenant en cours`,
+    encore: (/** @type {number} */ n, /** @type {string} */ c, /** @type {string} */ d) => `encore ${n} ${d === 'voie' ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} en ${c}`, enRetard: 'en retard', precedents: (/** @type {number} */ n) => `Objectifs précédents (${n})`,
     titre: 'Mon objectif', fixer: 'Fixer un objectif', fixerAide: 'Un but à long terme, découpé en jalons : l\'app suit tes passages et coche ce qui est atteint.',
     jours: (/** @type {number} */ n) => n === 0 ? 'échéance passée' : `${n} jour${n > 1 ? 's' : ''}`, dIci: (/** @type {string} */ d) => `d'ici le ${d}`,
     jalon: 'Jalon', jalonN: (/** @type {number} */ i, /** @type {number} */ n) => `Jalon ${i} sur ${n}`, jalons: 'Jalons', atteint: 'atteint', enCours: 'en cours', avenir: 'à venir',
@@ -291,6 +301,7 @@ export const T = {
   },
   progres: {
     titre: 'Évolution', voirDetail: 'Voir le détail ›',
+    en: (/** @type {string} */ m) => `en ${m}`,
     rappelObjectif: (/** @type {string} */ o, /** @type {string} */ j) => `Objectif : ${o}${j ? ' · jalon en cours : ' + j : ''}`,
     pyramide: 'Pyramide', reussisEssayes: 'réussis / essayés', rienPeriode: 'Rien de noté sur cette période.', parInclCourt: 'Par inclinaison',
     vertQuand: (/** @type {number} */ s) => `vert quand le feu vert est atteint (${s} %)`, niveauParMois: 'Niveau par mois', causesCourt: 'Causes d\'échec', troisPremieres: '3 premières',
@@ -438,10 +449,15 @@ export const T = {
     passageSupprime: 'Passage supprimé.', options: 'Séance', supprimerSeance: 'Supprimer la séance', supprimerSeanceAide: 'La séance et ses passages disparaissent du journal.', supprimerOui: 'Oui, supprimer', seanceSupprimee: 'Séance supprimée.'
   },
   salles: {
+    salle: 'Salle', cotCourt: 'cot.', pleinReussis: 'plein = réussis', projetsCourt: 'Projets', reussisN: (/** @type {number} */ n) => `réussis ${n}`,
+    cotation: 'Cotation', toutes: 'toutes', tous: 'tous', nCotes: (/** @type {number} */ n) => `${n} cotes`,
+    modifierTitre: 'Modifier la salle', echelles: 'Échelles', secteursDe: (/** @type {string} */ d) => d === 'bloc' ? 'Secteurs des blocs' : 'Secteurs des voies', aucunSecteur: 'aucun',
+    plusSecteur: '+ Secteur', repere: 'Repère (sur la tuile)', repereAide: 'Le repère court va sur les tuiles (S1, D…) ; le nom, facultatif, dans les listes.', nomSecteurExemple: 'ex. Le grand dévers',
+    retirerSecteur: 'Retirer ce secteur', partageArchives: 'Partage et archives',
     aEssayer: '★ À essayer', aEssayerAide: 'en tête de la grille à ta prochaine séance', creerEtAutre: 'Créer et en ajouter un autre', blocCree: 'Bloc créé : le suivant reprend ses réglages.',
     salleRetiree: 'Salle retirée.', historiqueGardeCourt: 'l\'historique des essais est gardé', couleurCarte: 'Couleur de la carte', archiver: 'Archiver la salle', desarchiver: 'Ressortir la salle', archivee: 'Salle archivée.', desarchivee: 'Salle ressortie.',
     demonterSecteur: 'Démonter tous les blocs de ce secteur', demonterSecteurAide: 'Ils passent dans « Blocs démontés » ; l\'historique de tes essais est gardé.', demonterSecteurOui: 'Oui, démonter le secteur',
-    secteurDemonte: 'Secteur démonté.', optionsSecteur: 'Options du secteur', reussisCourt: 'Réussis', essayesCourt: 'Essayés', jamaisCourt: 'Jamais tentés',
+    secteurDemonte: 'Secteur démonté.', optionsSecteur: 'Options du secteur', reussisCourt: 'Réussis', essayesCourt: 'Essayés', jamaisCourt: 'Jamais tentés', jamaisTres: 'Jamais',
     nuance: 'Nuance', nuanceAide: 'appui long : nuances', modifierSalle: (/** @type {string} */ n) => `Modifier ${n}`,
     lesDeux: 'Les deux', enBref: 'En bref', reussis: (/** @type {number} */ n) => `✓ ${n} réussi${n > 1 ? 's' : ''}`, projets: (/** @type {number} */ n) => `✗ ${n} projet${n > 1 ? 's' : ''}`, jamaisEssayes: (/** @type {number} */ n) => `○ ${n} jamais essayé${n > 1 ? 's' : ''}`,
     enBrefLegende: 'plein : réussis · rayé : projets · clair : jamais essayés',
@@ -569,6 +585,17 @@ export const T = {
     lignes: (/** @type {number} */ n) => `${n} ligne${n > 1 ? 's' : ''}`,
     attention1: 'Ce fichier ', attention2: 'n\'est pas chiffré', attention3: ' et contient tes douleurs et tes notes. Garde-le pour toi.',
     exporter: 'Exporter', pret: 'Export prêt.'
+  },
+  infos: {
+    titre: 'Infos', moi: 'Moi', escalade: 'Escalade', urgence: 'En cas d\'urgence', coach: 'Coach',
+    nom: 'Nom', nomAide: 'facultatif · ton coach voit l\'initiale : « Léa B. »', naissance: 'Naissance', naissanceAide: 'mois et année seulement',
+    taille: 'Taille', envergure: 'Envergure', tailleEnvergure: 'Taille · envergure', envergureAide: (/** @type {number|null} */ i) => i === null ? 'facultatif' : `envergure − taille = ${i > 0 ? '+' : ''}${i} cm`,
+    mainForte: 'Main forte', mains: { droite: 'Droite', gauche: 'Gauche' }, pratique: 'Pratique', pratiques: { loisir: 'Loisir', competition: 'Compétition' },
+    debut: 'Début de l\'escalade', niveauCoach: 'Niveau (coach)', niveauCoachAide: 'donné par ton coach, change avec ton évolution', niveauCoachSoi: 'à toi de le choisir tant que tu n\'as pas de coach', niveauCoachTiens: 'c\'est toi qui le donnes, il change avec son évolution',
+    niveaux: { debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé', expert: 'Expert' },
+    urgenceNom: 'Personne à prévenir', urgenceTel: 'Téléphone', urgenceAide: 'visible par ton coach, utile surtout pour un mineur',
+    ans: (/** @type {number} */ n) => `${n} an${n > 1 ? 's' : ''}`, ansEscalade: (/** @type {number} */ n) => n < 1 ? 'moins d\'un an d\'escalade' : `${n} an${n > 1 ? 's' : ''} d'escalade`, ansCourt: (/** @type {number} */ n) => n < 1 ? '< 1 an' : `${n} an${n > 1 ? 's' : ''}`,
+    cm: (/** @type {number} */ n) => `${n} cm`, jePrefereNePasDire: '—'
   },
   reglages: {
     titre: 'Réglages',

@@ -35,18 +35,20 @@ export function nomDuBloc(bloc) {
 /**
  * @param {Element} bloc
  * @param {Niveau[]} echelle  niveaux de la salle pour cette discipline
- * @param {{taille?: 'grande'|'petite', choisie?: boolean, marque?: HTMLElement|null, onclick?: () => void, etoile?: boolean}} [o]
+ * @param {{taille?: 'grande'|'petite', choisie?: boolean, marque?: HTMLElement|null, onclick?: () => void, etoile?: boolean, secteur?: string}} [o]
  */
 export function tuile(bloc, echelle, o = {}) {
   const couleur = teinte(String(lire(bloc, 'couleur', 'blanc')), String(lire(bloc, 'nuance', '')));
   const incl = INCLINAISONS[/** @type {keyof typeof INCLINAISONS} */ (lire(bloc, 'inclinaison', 'vertical'))] ?? INCLINAISONS.vertical;
   const niveau = String(lire(bloc, 'niveau', ''));
   const couloir = lire(bloc, 'couloir', '');
-  const bas = couloir ? `n° ${couloir}` : (estCommune(echelle) ? '' : `≈ ${equivalence(echelle, niveau) ?? '?'}`);
+  const eq = couloir ? `n° ${couloir}` : (estCommune(echelle) ? '' : `≈ ${equivalence(echelle, niveau) ?? '?'}`);
+  // Q174 (0.7.1) : le repère du secteur en bas à gauche, l'équivalence à droite
+  const bas = o.secteur ? h('span', { style: 'display:flex;width:100%;justify-content:space-between;gap:2px' }, h('span.sect-tuile', o.secteur), h('span', eq)) : eq;
   return h('button.tuile', {
     class: [o.taille === 'grande' ? 'grande' : '', o.choisie ? 'choisie' : '', couleur.fond === COULEURS.blanc.fond ? 'claire' : ''].join(' '),
     style: `background:${couleur.fond};color:${couleur.encre}`,
-    'aria-label': `${nomDuBloc(bloc)}${bas ? ', ' + bas : ''}${o.etoile ? ', à essayer' : ''}`,
+    'aria-label': `${nomDuBloc(bloc)}${eq ? ', ' + eq : ''}${o.secteur ? ', secteur ' + o.secteur : ''}${o.etoile ? ', à essayer' : ''}`,
     'aria-pressed': o.choisie ? 'true' : undefined,
     on: o.onclick ? { click: o.onclick } : undefined
   },

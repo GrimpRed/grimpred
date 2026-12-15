@@ -28,15 +28,18 @@ export const COULEUR_ACT = /** @type {Record<string, string>} */ ({ bloc: 'var(-
 
 /**
  * Grande tuile : pictogramme rond, titre, une info (chiffre clé ou phrase), ouvre une page.
- * @param {{teinte: string, ico: string, titre: string, grand?: string|Node, sous?: string, plein?: boolean, onclick: () => void, nom?: string}} o
+ * @param {{teinte: string, ico: string, titre: string, grand?: string|Node, sous?: string, plein?: boolean, alerte?: boolean, bas?: Node[]|Node, onclick: () => void, nom?: string}} o
  */
 export function grandeTuile(o) {
-  return h('button.grande-tuile', { class: o.plein ? 'pleine' : '', style: `--t:${o.teinte}`, 'data-nom': o.nom, on: { click: o.onclick } },
-    h('span.rond', picto(o.ico, { taille: 21 })),
-    h('b.titre-tuile', o.titre),
+  return h('button.grande-tuile', { class: [o.plein ? 'pleine' : '', o.alerte ? 'alerte' : ''].filter(Boolean).join(' '), style: `--t:${o.teinte}`, 'data-nom': o.nom, on: { click: o.onclick } },
+    h('span.tete-tuile', h('span.rond', picto(o.ico, { taille: 18 })), h('b.titre-tuile', o.titre)),
     o.grand !== undefined && o.grand !== '' && (typeof o.grand === 'string' ? h('b.grand-tuile', o.grand) : o.grand),
-    o.sous && h('span.sous', o.sous));
+    o.sous && h('span.sous', o.sous),
+    o.bas && h('span.bas-tuile', o.bas));
 }
+
+/** Petits ronds de couleur en bas d'une tuile (G5) : une lettre sur sa couleur. @param {Array<{lettre: string, fond: string, encre?: string}>} l */
+export const pastilles = (l) => l.slice(0, 7).map(x => h('span.pastille', { style: `background:${x.fond};color:${x.encre ?? 'var(--sur-gp)'}` }, x.lettre));
 
 /** Les 7 jours (H7) : lettre, puis un point de la couleur de l'activité ; jour sans activité en gris. @param {string[]} acts lundi d'abord */
 export function septJours(acts) {
@@ -66,4 +69,24 @@ export function carteT(t, ico, titre, droite, ...corps) {
 export function segPeriode(semaines, choisir) {
   return h('div.segments', { role: 'group', 'aria-label': 'Période' },
     ...(/** @type {Array<[number, string]>} */ ([[4, '4 sem.'], [8, '8 sem.'], [26, '6 mois']])).map(([n, l]) => h('button', { 'aria-pressed': String(semaines === n), on: { click: () => choisir(n) } }, l)));
+}
+
+/** Sections ouvertes (G1), gardées tant que l'app tourne. */
+const OUVERTES = new Set(['infos:moi']);
+/**
+ * G1 (0.7.1) : section repliable (titre, résumé à droite ; ouverte, son contenu). L'état est retenu par clé.
+ * @param {string} cle @param {string} titre @param {string} resume @param {() => Array<Node|string|false|null|undefined>} contenu
+ */
+export function section(cle, titre, resume, contenu) {
+  const s = h('section.repli', { 'data-cle': cle });
+  const dessiner = () => {
+    const ouvert = OUVERTES.has(cle);
+    s.toggleAttribute('open-repli', ouvert);
+    s.replaceChildren(
+      h('button.tete', { 'aria-expanded': String(ouvert), on: { click: () => { if (OUVERTES.has(cle)) OUVERTES.delete(cle); else OUVERTES.add(cle); dessiner(); } } },
+        h('span', { 'aria-hidden': 'true', style: 'width:14px' }, ouvert ? '▾' : '▸'), h('span', { style: 'flex:1' }, titre), h('span.resume', resume)),
+      ouvert ? h('div.corps-repli.lignes', ...contenu()) : '');
+  };
+  dessiner();
+  return s;
 }

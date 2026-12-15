@@ -1,6 +1,6 @@
 // Écrit par outils/construire.mjs : ne pas modifier à la main.
 // Garde l'app hors ligne. Aucune donnée personnelle ne passe ici : seulement les fichiers de l'app.
-const CACHE = 'grimpred-0.7.0';
+const CACHE = 'grimpred-0.7.1';
 const FICHIERS = [
   "./",
   "./css/app.css",
@@ -24,6 +24,7 @@ const FICHIERS = [
   "./js/ecrans/code.js",
   "./js/ecrans/dom.js",
   "./js/ecrans/engros.js",
+  "./js/ecrans/infos.js",
   "./js/ecrans/journal.js",
   "./js/ecrans/mesures.js",
   "./js/ecrans/motcoach.js",
@@ -38,6 +39,7 @@ const FICHIERS = [
   "./js/ecrans/progres.js",
   "./js/ecrans/reglages.js",
   "./js/ecrans/reprise.js",
+  "./js/ecrans/roue.js",
   "./js/ecrans/salles.js",
   "./js/ecrans/sauvegarde.js",
   "./js/ecrans/seance.js",
@@ -59,6 +61,7 @@ const FICHIERS = [
   "./js/noyau/modele.js",
   "./js/noyau/mots.js",
   "./js/noyau/partageSalle.js",
+  "./js/noyau/personne.js",
   "./js/noyau/plan.js",
   "./js/noyau/progres.js",
   "./js/noyau/sauvegarde.js",

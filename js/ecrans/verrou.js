@@ -16,7 +16,7 @@ export async function afficherVerrou(racine, ouvert) {
   const prf = m?.enveloppes.prf;
 
   const p = pave({
-    titre: T.verrou.code,
+    titre: T.verrou.entreCode,
     fini: async (code) => {
       if (await coffre.ouvrirCode(code)) ouvert();
       else p.vider(T.verrou.faux);
@@ -32,11 +32,10 @@ export async function afficherVerrou(racine, ouvert) {
     if (!auto) p.vider(T.verrou.faceidEchec);
   };
 
-  // Q124, H8 : fond nuit sur toute la hauteur, pavé agrandi, Face ID en bouton à contour en bas.
+  // Q124, H8 : fond nuit sur toute la hauteur, pavé agrandi. 0.7.1 (R1) : tout regroupé au centre, « Entre ton code » une seule fois.
   afficher(racine, h('section.ecran.nuit',
     h('div.verrou',
       h('div.nom', T.app),
-      h('p.aide', T.verrou.entreCode),
       p.el,
       prf && h('button.btn.contour-ocre', { on: { click: () => parFaceId(false) } }, picto(PICTOS.faceid, { taille: 22 }), T.verrou.faceid))));
   if (!prf) p.el.focus();

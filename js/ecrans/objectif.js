@@ -5,7 +5,7 @@
 
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
-import { drapeau } from './tuiles.js';
+import { drapeau, section } from './tuiles.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
@@ -21,7 +21,7 @@ const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
 const iso = (/** @type {number} */ t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const deIso = (/** @type {string} */ v) => { const [a, m, j] = v.split('-').map(Number); return new Date(a, m - 1, j).getTime(); };
 
-export const objectifActif = () => coffre.liste('objectif').filter(o => o.carnet === monCarnet() && lire(o, 'actif', true))
+export const objectifActif = () => coffre.liste('objectif').filter(o => o.carnet === monCarnet() && lire(o, 'actif', true) && !lire(o, 'avenir', false))
   .sort((a, b) => Number(lire(b, 'echeance', 0)) - Number(lire(a, 'echeance', 0)))[0];
 /** @param {Element} o */
 export const jalonsDe = (o) => coffre.liste('jalon').filter(j => lire(j, 'objectif') === o.id);
@@ -40,6 +40,10 @@ async function cocher(etats) {
     message(O.jalonAtteint(String(lire(e.jalon, 'titre', ''))));
   }
 }
+
+/** Q177 : les objectifs à venir, dans l'ordre où ils viendront. */
+const objectifsAVenir = () => coffre.liste('objectif').filter(x => x.carnet === monCarnet() && lire(x, 'avenir', false))
+  .sort((a, b) => Number(lire(a, 'echeance', 0)) - Number(lire(b, 'echeance', 0)));
 
 /**
  * Mon objectif (Q102 à Q104) : carte ocre (titre, échéance, temps restant, critères
@@ -61,11 +65,17 @@ export function ecranObjectif(racine, retour) {
   const ech = Number(lire(o, 'echeance', 0));
   const mois = ech ? Math.max(0, Math.round(joursRestants(ech) / 30)) : 0;
   const blocs = coffre.liste('cycle').filter(c => c.carnet === monCarnet()).sort((x, y) => Number(lire(x, 'debut', 0)) - Number(lire(y, 'debut', 0)));
-  const precedents = coffre.liste('objectif').filter(x => x.carnet === monCarnet() && x.id !== o.id);
+  const precedents = coffre.liste('objectif').filter(x => x.carnet === monCarnet() && x.id !== o.id && !lire(x, 'avenir', false));
+  const avenir = objectifsAVenir();
+  // Q177 : l'objectif atteint passe dans « passés » et le suivant à venir devient l'objectif en cours
+  if (atteint && avenir.length) {
+    void (async () => { await changer(o, { actif: false, atteintLe: Date.now() }); await changer(avenir[0], { actif: true, avenir: false }); message(O.suivantEnCours(String(lire(avenir[0], 'titre', '')))); ici(); })();
+  }
   const auj = new Date().setHours(0, 0, 0, 0);
   const options = () => panneau(O.titre, fermer => [h('div.lignes',
     h('button.ligne', { on: { click: () => { fermer(); editeurObjectif(racine, ici); } } }, h('span.lib', O.modifierObjectif), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); editeurObjectif(racine, ici); } } }, h('span.lib', O.plusJalon), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); editeurObjectif(racine, ici, { avenir: true }); } } }, h('span.lib', O.plusAVenir), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(O.retirer, f => [h('p', { style: 'margin:0;line-height:1.45' }, O.retirerAide),
       h('button.btn.danger', { on: { click: async () => { const r = await supprimer([...jalonsDe(o), o]); f(); retour(); message(O.retire, { annuler: async () => { await r(); retour(); } }); } } }, O.retirer)]); } } },
       h('span.lib', { style: 'color:var(--echec-texte)' }, O.supprimerObjectif)))]);
@@ -87,11 +97,19 @@ export function ecranObjectif(racine, retour) {
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', O.titre), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
+      // R6 (0.7.1) : même style que Programme — passés repliés en haut, en cours détaillé, à venir repliés en bas
+      precedents.length > 0 && section('objectif:passes', O.passes(precedents.length), '', () => precedents.map(p => h('div.ligne', h('span.lib', String(lire(p, 'titre', ''))),
+        h('span.val', lire(p, 'atteintLe', 0) ? O.atteintLe(date(Number(lire(p, 'atteintLe', 0)), { month: 'short', year: 'numeric' })) : lire(p, 'echeance', 0) ? date(Number(lire(p, 'echeance', 0)), { month: 'short', year: 'numeric' }) : '')))),
       h('section.carte-ocre',
+        h('span', { style: 'display:flex;font-size:11px;font-weight:800;letter-spacing:.06em' }, h('span', { style: 'flex:1' }, O.enCoursMaj), ech > 0 && !atteint ? h('span', { style: 'font-weight:600;letter-spacing:0' }, O.dansMois(mois)) : null),
         h('b.titre-ocre', { style: 'font-size:22px' }, String(lire(o, 'titre', ''))),
         atteint ? h('b', O.atteintLe(date(Date.now(), { day: 'numeric', month: 'long' })))
-          : ech > 0 && h('span.petit', `${O.dIci(date(ech, { day: 'numeric', month: 'long', year: 'numeric' }))} · ${O.dansMois(mois)}`),
-        ...buts.map((c, k) => h('span', { style: 'font-size:14px;display:flex;justify-content:space-between;gap:8px' }, h('span', texteCritere(c)), h('b', av[k].atteint ? '✓' : O.avance(av[k].blocs, av[k].requis)))),
+          : ech > 0 && h('span.petit', O.dIci(date(ech, { day: 'numeric', month: 'long', year: 'numeric' }))),
+        ...buts.map((c, k) => h('span', { style: 'display:flex;flex-direction:column;gap:3px' },
+          h('span', { style: 'font-size:14px;display:flex;justify-content:space-between;gap:8px' }, h('span', texteCritere(c)), h('b', av[k].atteint ? '✓' : O.avance(av[k].blocs, av[k].requis))),
+          h('span.jauge-blanche', h('span', { style: `display:block;height:100%;border-radius:4px;background:#fff;width:${Math.round(100 * Math.min(1, av[k].requis ? av[k].blocs / av[k].requis : 0))}%` })))),
+        !atteint && buts.some((_, k) => !av[k].atteint) && h('span', { style: 'background:rgba(255,255,255,.16);border-radius:10px;padding:8px 10px;font-size:13px' },
+          h('b', O.pourAvancer), ' ', buts.map((c, k) => av[k].atteint ? '' : O.encore(av[k].requis - av[k].blocs, c.cote, c.discipline)).filter(Boolean).join(' · ')),
         atteint && h('button.btn.blanc', { style: 'align-self:flex-start', on: { click: async () => { await changer(o, { actif: false }); editeurObjectif(racine, retour); } } }, O.fixerSuivant)),
       etats.length > 0 && h('span.etiquette', O.jalons),
       ...etats.map((e, i) => {
@@ -109,8 +127,8 @@ export function ecranObjectif(racine, retour) {
             retard && h('span.retard', O.enRetard)),
           retard && h('button.btn.tonal.petit-btn', { style: 'align-self:flex-start', on: { click: () => decaler(i) } }, O.decaler));
       }),
-      precedents.length > 0 && h('details.precedents', h('summary', O.precedents(precedents.length)),
-        ...precedents.map(p => h('div.ligne', h('span.lib', String(lire(p, 'titre', ''))), h('span.val', lire(p, 'echeance', 0) ? date(Number(lire(p, 'echeance', 0)), { month: 'short', year: 'numeric' }) : '')))))));
+      avenir.length > 0 && section('objectif:avenir', O.aVenirN(avenir.length), String(lire(avenir[0], 'titre', '')), () => avenir.map(p => h('button.ligne', { on: { click: () => editeurObjectif(racine, ici, { cible: p }) } },
+        h('span.lib', String(lire(p, 'titre', ''))), h('span.val', (lire(p, 'echeance', 0) ? date(Number(lire(p, 'echeance', 0)), { month: 'short', year: 'numeric' }) + ' ' : '') + '›')))))));
 }
 
 /**
@@ -140,8 +158,10 @@ export function editeurCriteres(liste, redessiner) {
  * Éditeur de l'objectif et de ses jalons (nouveau si aucun objectif actif).
  * @param {HTMLElement} racine @param {() => void} retour
  */
-export function editeurObjectif(racine, retour) {
-  const o = objectifActif();
+export function editeurObjectif(racine, retour, opts = /** @type {{cible?: Element, avenir?: boolean}} */ ({})) {
+  const o = opts.cible ?? (opts.avenir ? undefined : objectifActif());
+  // Q177 : un nouvel objectif « à venir » attend que l'objectif en cours soit atteint
+  const aVenir = !o && !!opts.avenir && !!objectifActif();
   const dansUnAn = new Date(); dansUnAn.setFullYear(dansUnAn.getFullYear() + 1);
   const e = {
     titre: o ? String(lire(o, 'titre', '')) : '',
@@ -175,7 +195,9 @@ export function editeurObjectif(racine, retour) {
   const enregistrer = async () => {
     if (!e.titre.trim()) { err.textContent = O.titreManque; return; }
     if (!e.criteres.length) { err.textContent = O.critereManque; return; }
-    const valeurs = { titre: e.titre.trim(), echeance: e.echeance, criteres: e.criteres, actif: true };
+    /** @type {Record<string, unknown>} */
+    const valeurs = { titre: e.titre.trim(), echeance: e.echeance, criteres: e.criteres };
+    if (!o) Object.assign(valeurs, aVenir ? { actif: false, avenir: true } : { actif: true });
     const obj = o ? await changer(o, valeurs) : await ajouter('objectif', valeurs);
     let ordre = 0;
     for (const j of e.jalons) {
@@ -186,7 +208,7 @@ export function editeurObjectif(racine, retour) {
     retour();
   };
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', o ? O.titre : O.fixer)),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', o ? O.titre : aVenir ? O.plusAVenirTitre : O.fixer)),
     h('div.contenu', zone, err),
     h('div.bas', h('button.btn.principal', { on: { click: enregistrer } }, O.enregistrer))));
 }

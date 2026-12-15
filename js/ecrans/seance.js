@@ -18,7 +18,7 @@ import { duJour, seanceDe, etapesDe, dureeHabituelle } from '../noyau/plan.js';
 import { prevues, ligneAFaire, prevueDe } from './programme.js';
 import { teinte } from '../noyau/echelles.js';
 import { tuile, nomDuBloc, court } from './tuile.js';
-import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc } from './salles.js';
+import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc, repereDe } from './salles.js';
 import { vibrer } from '../adaptateurs/vibrer.js';
 import { garderEveille } from '../adaptateurs/eveil.js';
 import { carteMot } from './motcoach.js';
@@ -402,7 +402,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       grimpe && fil,
       grimpe && secteurs.length > 0 && h('div.segments', { role: 'group', 'aria-label': T.salles.secteurs },
         h('button', { 'aria-pressed': String(!vue.secteur), on: { click: () => ici({ secteur: '' }) } }, T.salles.tout),
-        ...secteurs.map(s => h('button', { 'aria-pressed': String(s.id === vue.secteur), on: { click: () => ici({ secteur: s.id }) } }, String(lire(s, 'nom', ''))))),
+        ...secteurs.map(s => h('button', { 'aria-pressed': String(s.id === vue.secteur), on: { click: () => ici({ secteur: s.id }) } }, repereDe(s)))),
       grimpe && salle && h('div.filtres.filtres-seance', { role: 'group', 'aria-label': X.filtres },
         ...(/** @type {[string, string][]} */ ([['', T.salles.tout], ...(iNiveau >= 0 ? [['macote', X.filtreMaCote(niveau ?? '')]] : []), ['projets', X.filtreProjets], ['jamais', X.filtreJamais], ['retenter', X.filtreRetenter]]))
           .map(([k, lib]) => h('button.puce', { 'aria-pressed': String((vue.filtre ?? '') === k), on: { click: () => ici({ filtre: k }) } }, lib))),

@@ -85,12 +85,12 @@ export function ongletProgres(racine, nav) {
           grand: premier?.n ? `${T.seance.activites[premier.d]} ${premier.n}` : G.aucun,
           sous: [premier?.depuis ? G.depuis(date(premier.depuis, { day: 'numeric', month: 'short' })) : '', ...niv.slice(1).filter(x => x.n).map(x => `${T.seance.activites[x.d]} ${x.n}`)].filter(Boolean).join(' · '),
           onclick: () => { if (premier) etat.disc = premier.d; detailNiveau(racine, ici); } }),
-        grandeTuile({ teinte: 'var(--t-semaine)', ico: ICO_SEM, titre: G.semaineCourt, nom: 'semaine', grand: G.nSeances(cette.nb),
+        grandeTuile({ teinte: 'var(--t-semaine)', plein: true, ico: ICO_SEM, titre: G.semaineCourt, nom: 'semaine', grand: G.nSeances(cette.nb),
           sous: `${hm(cette.total)}${st.moyenneNb !== null ? ' · ' + G.moyenneCourt(String(Math.round(st.moyenneNb * 10) / 10).replace('.', ',')) : ''}`, onclick: () => detailSemaines(racine, nav) }),
         grandeTuile({ teinte: zones.length ? 'var(--douleur)' : 'var(--t-corps)', ico: ICO_CORPS, titre: G.corpsCourt, nom: 'corps', grand: zones.length ? G.nDouleurs(zones.length) : G.rienASignaler,
           sous: zones.length ? `${zones.slice(0, 2).map(z => nomZone(z.zone, z.cote).toLowerCase()).join(', ')}, ${G.cetteSemaineCourt}` : '', onclick: () => detailCorps(racine, ici) }),
-        grandeTuile({ teinte: 'var(--t-histo)', ico: ICO_HISTO, titre: G.historique, nom: 'historique', grand: `${majuscule(date(debutMois.getTime(), { month: 'long' }))} · ${m.seances}`,
-          sous: G.parRapport(ecart(m.seances, mp.seances), date(avant.getTime(), { month: 'long' })), onclick: () => { etat.annee = new Date().getFullYear(); etat.moisChoisi = debutMois.getTime(); historique(racine, ici); } })))
+        grandeTuile({ teinte: 'var(--t-histo)', ico: ICO_HISTO, titre: G.historique, nom: 'historique', grand: G.nSeances(m.seances),
+          sous: `${G.en(date(debutMois.getTime(), { month: 'long' }))} · ${G.parRapport(ecart(m.seances, mp.seances), date(avant.getTime(), { month: 'long' }))}`, onclick: () => { etat.annee = new Date().getFullYear(); etat.moisChoisi = debutMois.getTime(); historique(racine, ici); } })))
   ];
 }
 

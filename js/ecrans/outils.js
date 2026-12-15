@@ -61,12 +61,12 @@ export function ongletOutils(racine, nav) {
     h('header.entete', h('h1.grand', O.titre)),
     h('div.contenu',
       h('div.grille-tuiles',
-        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.livres, titre: O.biblio, sous: O.biblioSous(FICHES.length, maitrisees), onclick: () => ecranBibliotheque(racine, nav.revenir), nom: 'biblio' }),
-        grandeTuile({ teinte: due || jours < 0 ? 'var(--orange)' : 'var(--ok)', ico: ICO.sauve, titre: O.sauvegarde, grand: jours < 0 ? T.sauvegarde.jamais : T.sauvegarde.ilYa(jours), sous: due && n > 0 ? O.aFaire(n) : '', onclick: () => afficherReglages(racine, o, 'sauvegarde'), nom: 'sauvegarde' }),
-        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.recoit, titre: O.ouvrir, sous: O.ouvrirSous, onclick: () => ouvrirUnFichier(racine, nav.revenir), nom: 'ouvrir' }),
-        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.donnees, titre: O.donnees, sous: O.donneesSous, onclick: () => afficherReglages(racine, o, 'donnees'), nom: 'donnees' }),
-        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.reglages, titre: O.reglages, sous: O.reglagesSous, onclick: () => afficherReglages(racine, o, 'reglages'), nom: 'reglages' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.livres, titre: O.exercices, grand: O.nFiches(FICHES.length), sous: O.exercicesSous(maitrisees), onclick: () => ecranBibliotheque(racine, nav.revenir), nom: 'biblio' }),
+        grandeTuile({ teinte: 'var(--orange)', alerte: due || jours < 0, ico: ICO.sauve, titre: O.sauvegarde, grand: jours < 0 ? O.jamaisFaite : T.sauvegarde.ilYa(jours), sous: (due || jours < 0) && n > 0 ? O.aFaire(n) : O.sauvegardeSous, onclick: () => afficherReglages(racine, o, 'sauvegarde'), nom: 'sauvegarde' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.recoit, titre: O.ouvrirCourt, grand: O.unFichier, sous: O.ouvrirSous, onclick: () => ouvrirUnFichier(racine, nav.revenir), nom: 'ouvrir' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.donnees, titre: O.donneesCourt, grand: O.exportCsv, sous: O.donneesSous, onclick: () => afficherReglages(racine, o, 'donnees'), nom: 'donnees' }),
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.reglages, titre: O.reglages, grand: O.reglagesGrand, sous: O.reglagesSous, onclick: () => afficherReglages(racine, o, 'reglages'), nom: 'reglages' }),
         // Q163 : la tuile Aide (mode d'emploi, lexique)
-        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.aide, titre: T.aide.tuile, sous: T.aide.tuileSous, onclick: () => ecranAide(racine, nav.revenir), nom: 'aide' })))
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.aide, titre: T.aide.tuile, grand: O.modeEmploi, sous: T.aide.tuileSous, onclick: () => ecranAide(racine, nav.revenir), nom: 'aide' })))
   ];
 }
