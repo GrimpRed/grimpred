@@ -3,7 +3,6 @@
 // en v0.3 (Q20 = C). Les calculs sont dans noyau/progres.js.
 
 import { h, afficher, picto, PICTOS, amenerEnHaut } from './dom.js';
-import { enteteCarnet } from './coach.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { monCarnet } from '../session.js';
@@ -12,11 +11,11 @@ import { hm, lundi, JOUR, duree } from '../noyau/calculs.js';
 import { INCLINAISONS } from '../noyau/echelles.js';
 import { versSuivant, semaines, statsSemaines, douleursParZone, bilanPeriode, parCote, parInclinaison, causes, annee, ACTIVITES, recordsPeriode, anneeGlissante, inclinaisonTrimestres } from '../noyau/progres.js';
 import { seancePassee } from './journal.js';
-import { objectifActif, jalonsDe, ecranObjectif, editeurObjectif } from './objectif.js';
-import { etatJalons, avancementCritere } from '../noyau/plan.js';
+import { objectifActif, jalonsDe } from './objectif.js';
+import { etatJalons } from '../noyau/plan.js';
 import { blocCourant } from './seances.js';
-import { grandeTuile, drapeau, carteT, segPeriode, septJours } from './tuiles.js';
-import { montrerMois, blocDeLaSemaine } from './seances.js';
+import { carteT, segPeriode, septJours } from './tuiles.js';
+import { montrerMois } from './seances.js';
 import { ecranMesures, mesMesures, mesProfil } from './mesures.js';
 import { infoCalcul } from './aide.js';
 import { definitions, serie, tendance } from '../noyau/mesures.js';
@@ -49,81 +48,10 @@ const lib = (/** @type {Record<string, string>} */ d, /** @type {string} */ k) =
 
 const legende = () => h('div.legende', ...ACTIVITES.map(a => h('span', h('span.carre', { class: a }), T.seance.activites[a])));
 
-/**
- * Onglet Évolution (Q44, Q81 à Q83) : carte ocre de l'objectif (avec « Pour avancer »),
- * puis 4 grandes tuiles au chiffre clé (Niveau · Semaine · Corps · Historique).
- * @param {HTMLElement} racine
- * @param {Nav} nav
- * @returns {HTMLElement[]}
- */
-export function ongletProgres(racine, nav) {
-  const { seances, passages, douleurs, profil } = donnees();
-  /** @type {Record<string, string>} */
-  const depart = profil ? lire(profil, 'niveauDepart', {}) : {};
-  const ici = () => nav.retour();
-  nav0.programmeMois = nav.journal;
-  const disc = profil ? String(lire(profil, 'discipline', 'bloc')) : 'bloc';
-  // Q82 : bloc et voie sur deux lignes dès qu'on pratique les deux
-  const pratiquees = /** @type {const} */ (['bloc', 'voie']).filter(d => disc === 'deux' || disc === d || passages.some(p => lire(p, 'discipline', 'bloc') === d));
-  const niv = pratiquees.map(d => { const v = versSuivant(d, passages, coffre.trouver); return { d, n: v.niveau ?? depart[d] ?? '', depuis: v.niveau ? v.depuis : null }; });
-  const premier = niv[0];
-  const ss = semaines(seances);
-  const cette = ss[ss.length - 1];
-  const st = statsSemaines(seances);
-  const zones = douleursParZone(douleurs, Date.now() - 7 * JOUR);
-  const debutMois = new Date(); debutMois.setDate(1); debutMois.setHours(0, 0, 0, 0);
-  const avant = new Date(debutMois); avant.setMonth(avant.getMonth() - 1);
-  const m = bilanPeriode(seances, passages, coffre.trouver, debutMois.getTime(), Infinity, null);
-  const mp = bilanPeriode(seances, passages, coffre.trouver, avant.getTime(), memePeriode(avant, new Date().getDate()), null);
-  return [
-    enteteCarnet(racine, ici, G.titre),
-    h('div.contenu',
-      carteObjectifEvolution(racine, ici),
-      carteProchaineDure(),
-      h('div.grille-tuiles',
-        grandeTuile({ teinte: 'var(--t-niveau)', ico: ICO_NIV, titre: G.niveauCourt, nom: 'niveau',
-          grand: premier?.n ? `${T.seance.activites[premier.d]} ${premier.n}` : G.aucun,
-          sous: [premier?.depuis ? G.depuis(date(premier.depuis, { day: 'numeric', month: 'short' })) : '', ...niv.slice(1).filter(x => x.n).map(x => `${T.seance.activites[x.d]} ${x.n}`)].filter(Boolean).join(' · '),
-          onclick: () => { if (premier) etat.disc = premier.d; detailNiveau(racine, ici); } }),
-        grandeTuile({ teinte: 'var(--t-semaine)', plein: true, ico: ICO_SEM, titre: G.semaineCourt, nom: 'semaine', grand: G.nSeances(cette.nb),
-          sous: `${hm(cette.total)}${st.moyenneNb !== null ? ' · ' + G.moyenneCourt(String(Math.round(st.moyenneNb * 10) / 10).replace('.', ',')) : ''}`, onclick: () => detailSemaines(racine, nav) }),
-        grandeTuile({ teinte: zones.length ? 'var(--douleur)' : 'var(--t-corps)', ico: ICO_CORPS, titre: G.corpsCourt, nom: 'corps', grand: zones.length ? G.nDouleurs(zones.length) : G.rienASignaler,
-          sous: zones.length ? `${zones.slice(0, 2).map(z => nomZone(z.zone, z.cote).toLowerCase()).join(', ')}, ${G.cetteSemaineCourt}` : '', onclick: () => detailCorps(racine, ici) }),
-        grandeTuile({ teinte: 'var(--t-histo)', ico: ICO_HISTO, titre: G.historique, nom: 'historique', grand: G.nSeances(m.seances),
-          sous: `${G.en(date(debutMois.getTime(), { month: 'long' }))} · ${G.parRapport(ecart(m.seances, mp.seances), date(avant.getTime(), { month: 'long' }))}`, onclick: () => { etat.annee = new Date().getFullYear(); etat.moisChoisi = debutMois.getTime(); historique(racine, ici); } })))
-  ];
-}
-
 const ICO_NIV = 'M3 17l6-6 4 4 7-7M14 8h6v6';
 const ICO_SEM = 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M10 2h4';
 const ICO_CORPS = 'M12 3l10 18H2zM12 10v5M12 18v.5';
 const ICO_HISTO = 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4';
-
-/**
- * Q81 : carte ocre de l'objectif — titre et échéance, frise des jalons (drapeaux, H5),
- * « Jalon 2/4 : … », « Pour avancer : » = feux verts pas encore verts du bloc en cours
- * (sans bloc : critères du jalon en cours), 2 lignes au plus. Toucher → Mon objectif.
- * @param {HTMLElement} racine @param {() => void} retour
- */
-function carteObjectifEvolution(racine, retour) {
-  const o = objectifActif();
-  if (!o) return h('button.carte-lien.pointilles', { on: { click: () => editeurObjectif(racine, retour) } }, h('b', { style: 'flex:1' }, G.fixerObjectif), h('span.fleche', '›'));
-  const { passages } = donnees();
-  const etats = etatJalons(jalonsDe(o), passages, coffre.trouver);
-  const i = etats.findIndex(e => e.enCours);
-  const ech = Number(lire(o, 'echeance', 0));
-  const bc = blocCourant();
-  /** @type {import('../noyau/plan.js').Critere[]} */
-  const feux = bc ? lire(bc, 'feux', []) : [];
-  const manquants = (feux.length ? feux : i >= 0 ? etats[i].criteres : []).map(c => ({ c, a: avancementCritere(c, passages, coffre.trouver) })).filter(x => !x.a.atteint).slice(0, 2);
-  return h('button.carte-ocre.carte-objectif-evol', { on: { click: () => ecranObjectif(racine, retour) } },
-    h('span.ligne-titre', h('span.petit', G.monObjectif), h('span', '›')),
-    h('b.titre-ocre', { style: 'font-size:21px' }, `${String(lire(o, 'titre', ''))}${ech ? ' · ' + G.dIci(date(ech, { month: 'long' })) : ''}`),
-    etats.length > 0 && h('div.frise-drapeaux', ...etats.map(e => h('span.pas', { class: e.atteint ? 'atteint' : e.enCours ? 'en-cours' : '' },
-      h('span.rond', e.atteint ? '✓' : ''), h('span.nom', drapeau(), String(lire(e.jalon, 'titre', '')).slice(0, 10))))),
-    i >= 0 && h('span', { style: 'font-size:13px' }, G.jalonN(i + 1, etats.length), h('b', String(lire(etats[i].jalon, 'titre', '')))),
-    manquants.length > 0 && h('span.pour-avancer', h('b', G.pourAvancer), manquants.map(x => G.encore(x.a.requis - x.a.blocs, String(x.c.cote), String(x.c.discipline ?? 'bloc'))).join(' · ')));
-}
 
 /**
  * Fin de la même période dans le mois d'avant (du 1er au même jour), pour ne pas
@@ -357,16 +285,6 @@ export function detailCorps(racine, retour) {
  * Q160 : la prochaine séance dure (7 jours) : une séance prévue en semaine de construction ou de
  * réalisation, ou de bloc ; un conseil de récupération, jamais bloquant.
  */
-function carteProchaineDure() {
-  const auj = new Date(); auj.setHours(0, 0, 0, 0);
-  const dans7 = auj.getTime() + 8 * JOUR;
-  const p = coffre.liste('prevue').filter(x => x.carnet === monCarnet() && Number(lire(x, 'jour', 0)) >= auj.getTime() && Number(lire(x, 'jour', 0)) < dans7)
-    .filter(x => { const s = blocDeLaSemaine(lundi(Number(lire(x, 'jour', 0)))); return ['construction', 'realisation'].includes(s?.phase ?? '') && ['bloc', 'voie'].includes(String(lire(x, 'activite', ''))); })
-    .sort((a, b) => Number(lire(a, 'jour', 0)) - Number(lire(b, 'jour', 0)))[0];
-  if (!p) return null;
-  const quand = majuscule(date(Number(lire(p, 'jour', 0)), { weekday: 'long', day: 'numeric' }));
-  return h('div.rappel', { style: 'padding:10px 14px;gap:4px' }, h('b', `${G.prochaineDure} · ${String(lire(p, 'titre', '')) || T.seance.activites[/** @type {'bloc'} */ (String(lire(p, 'activite', 'bloc')))]}`), h('span', { style: 'font-size:13px' }, G.prochaineDureAide(quand)));
-}
 
 /**
  * Q155 : ce qu'un mois a apporté — records (calculés), « Ce que j'ai appris » des bilans, fiches faites.
@@ -510,4 +428,21 @@ export function historique(racine, retour) {
         h('span.niv-mois', an[x.m].niveau ?? '')))),
       legende(),
       h('span.petit', G.niveauSous(T.seance.activites[d])))));
+}
+
+/**
+ * 0.7.2 (Q181) : les détails s'ouvrent sur la période choisie dans Évolution
+ * (au plus proche de 4 sem. · 8 sem. · 6 mois) et sur la discipline choisie.
+ * @param {{semaines?: number, disc?: Discipline}} o
+ */
+export function reglerDetails(o) {
+  if (o.semaines) etat.periode = o.semaines <= 5 ? 4 : o.semaines <= 14 ? 8 : 26;
+  if (o.disc) etat.disc = o.disc;
+}
+
+/** 0.7.2 : Historique ouvert sur le mois en cours (comme avant). @param {HTMLElement} racine @param {() => void} retour */
+export function historiqueDuMois(racine, retour) {
+  const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0);
+  etat.annee = d.getFullYear(); etat.moisChoisi = d.getTime();
+  historique(racine, retour);
 }

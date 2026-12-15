@@ -6,7 +6,7 @@
 import { h, afficher, picto, PICTOS, amenerEnHaut } from './dom.js';
 import { T } from '../textes.js';
 import { ongletProgramme, montrerSemaine, semaineCible, aDefiler, replierAujourdhui } from './seances.js';
-import { ongletProgres } from './progres.js';
+import { ongletEvolution } from './evolution.js';
 import { ongletProfil } from './profil.js';
 import { ongletOutils } from './outils.js';
 import { ICO } from './tuiles.js';
@@ -42,7 +42,7 @@ export function afficherPrincipal(racine, onglet = 'programme', actions) {
   /** @type {Record<Onglet, () => HTMLElement[]>} */
   const vues = {
     profil: () => ongletProfil(racine, { revenir: () => aller('profil'), evolution: () => aller('evolution'), effacer }),
-    evolution: () => ongletProgres(racine, { retour: () => aller('evolution'), journal: (l) => { montrerSemaine(l); aller('programme'); } }),
+    evolution: () => ongletEvolution(racine, { retour: () => aller('evolution'), journal: (l) => { montrerSemaine(l); aller('programme'); } }),
     programme: () => ongletProgramme(racine, { revenir: () => aller('programme'), ouvrirSeance, bilan: nav.bilan }),
     outils: () => ongletOutils(racine, { revenir: () => aller('outils'), effacer })
   };

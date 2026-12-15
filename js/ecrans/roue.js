@@ -10,7 +10,8 @@ const HAUT = 40;
  * @param {string} titre
  * @param {Colonne[]} colonnes
  * @param {(choix: Array<string|number>) => void} ok
- * @param {{effacer?: () => void}} [o] effacer : bouton « Effacer » (valeur facultative)
+ * @param {{effacer?: () => void, entetes?: string[], raccourcis?: Array<{t: string, f: () => void}>}} [o] effacer : bouton « Effacer » (valeur facultative) ;
+ *   entetes : un petit titre au-dessus de chaque colonne (DU · AU) ; raccourcis : choix tout faits sous la roue (0.7.2)
  */
 export function roue(titre, colonnes, ok, o = {}) {
   const voile = h('div.voile', { on: { click: () => fermer() } });
@@ -47,7 +48,9 @@ export function roue(titre, colonnes, ok, o = {}) {
       h('button.btn-texte', { on: { click: fermer } }, 'Annuler'),
       h('b', titre),
       h('button.btn-texte.ok', { on: { click: () => { fermer(); ok(index.map((k, i) => colonnes[i].valeurs[k]?.v ?? '')); } } }, 'OK')),
+    o.entetes && h('div.roue-entetes', ...o.entetes.map(t => h('span', t))),
     h('div.roue-corps', h('div.roue-repere'), ...cols),
+    o.raccourcis && h('div.roue-raccourcis', ...o.raccourcis.map(r => h('button.btn.petit-btn', { on: { click: () => { fermer(); r.f(); } } }, r.t))),
     o.effacer && h('button.btn.petit-btn.roue-effacer', { on: { click: () => { fermer(); o.effacer?.(); } } }, 'Effacer'));
   document.body.append(voile, boite);
   requestAnimationFrame(() => colonnes.forEach((_, i) => aller(i, index[i], false)));

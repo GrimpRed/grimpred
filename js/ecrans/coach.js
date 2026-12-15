@@ -312,6 +312,13 @@ function ecranReglagesGrimpeur(racine, id, retour) {
           h('span.lib', { style: 'color:var(--echec-texte)' }, K.retirer))]))));
 }
 
+/**
+ * 0.7.2 : ouvre directement Évolution ou Programme d'un grimpeur (depuis le tableau du coach) ;
+ * ‹ ramène à « page ».
+ * @param {string} c @param {'programme'|'evolution'} o @param {() => void} page
+ */
+export function entrerCarnet(c, o, page) { vue = { carnet: c, page }; choisirCarnet(c); (ouvrirCarnet ?? (() => {}))(o); }
+
 /** Ouvre la page du grimpeur d'un carnet (rappels du coach, Q116). @param {HTMLElement} racine @param {string} c @param {() => void} retour */
 export function pageDuCarnet(racine, c, retour) {
   const g = grimpeurDe(c);
