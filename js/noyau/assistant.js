@@ -6,6 +6,7 @@
 
 import { lire, estSupprime } from './modele.js';
 import { lundi, JOUR } from './calculs.js';
+import { COMMUNE } from './echelles.js';
 import { FICHES, ROUTINES, CONSEILS } from '../donnees/bibliotheque.js';
 
 /** @typedef {import('./modele.js').Element} Element */
@@ -146,7 +147,7 @@ const ROUTINES_ACT = {
  * Contenu d'une séance proposée.
  * @param {Activite} activite @param {Phase} phase @param {string} filRouge @param {number} n  rang de la séance dans le bloc (pour faire tourner les fiches)
  * @param {number} semainesDePratique
- * @returns {{titre: string, consigne: string, etapes: string[]}}
+ * @returns {{titre: string, consigne: string, etapes: string[], planB: string}}
  */
 export function contenuSeance(activite, phase, filRouge, n, semainesDePratique) {
   const r = ROUTINES_ACT[activite];
@@ -157,7 +158,9 @@ export function contenuSeance(activite, phase, filRouge, n, semainesDePratique) 
     etapes.push(`Fil rouge : « ${f.nom} »${f.dose ? ' · ' + f.dose : ''}`);
   }
   etapes.push(...routine(r.apres).map(x => `Retour au calme · ${x}`));
-  return { titre: `${NOMS_PHASE[phase]} · ${NOMS_ACT[activite]}`, consigne: phase === 'decharge' ? 'Semaine légère : on récupère.' : '', etapes };
+  // Q159 : plan B sans partenaire pour une séance de voie (la variante en bloc de la même phase)
+  const planB = activite === 'voie' ? `En bloc : ${COEUR.bloc[phase]}` : '';
+  return { titre: `${NOMS_PHASE[phase]} · ${NOMS_ACT[activite]}`, consigne: phase === 'decharge' ? 'Semaine légère : on récupère.' : '', etapes, planB };
 }
 export const NOMS_PHASE = { respiration: 'Respiration', base: 'Base', construction: 'Construction', realisation: 'Réalisation', decharge: 'Décharge' };
 const NOMS_ACT = { bloc: 'Bloc', voie: 'Voie', maison: 'Prépa', course: 'Course' };
@@ -165,7 +168,7 @@ const NOMS_ACT = { bloc: 'Bloc', voie: 'Voie', maison: 'Prépa', course: 'Course
 /**
  * Les séances proposées pour un plan.
  * @param {Plan} plan @param {number} semainesDePratique  (au début du bloc)
- * @returns {Array<{jour: number, semaine: number, activite: Activite, phase: Phase, titre: string, consigne: string, etapes: string[]}>}
+ * @returns {Array<{jour: number, semaine: number, activite: Activite, phase: Phase, titre: string, consigne: string, etapes: string[], planB: string}>}
  */
 export function proposer(plan, semainesDePratique) {
   const out = [];
@@ -231,3 +234,42 @@ export function fichesCitees(texte) {
 }
 
 export { CONSEILS };
+
+/**
+ * Q159 (0.6.10) : alertes sur un plan — des conseils, jamais bloquants.
+ * @param {Plan} plan @param {Element[]} seances  séances faites (pour la charge habituelle)
+ * @param {number} [maintenant]
+ * @returns {string[]}
+ */
+export function alertesPlan(plan, seances, maintenant = Date.now()) {
+  const out = [];
+  const grimpe = (/** @type {string|undefined} */ a) => a === 'bloc' || a === 'voie';
+  const jours = Array.from({ length: 7 }, (_, j) => plan.jours[String(j)]);
+  const intenses = plan.phases.some(p => p === 'construction' || p === 'realisation');
+  for (let j = 0; j < 7; j++) if (intenses && grimpe(jours[j]) && grimpe(jours[(j + 1) % 7])) {
+    out.push(`Deux séances de grimpe collées (${NOMS_JOURS[j]} et ${NOMS_JOURS[(j + 1) % 7]}) : en construction ou en réalisation, laisse un jour entre deux séances dures.`);
+    break;
+  }
+  if (plan.semaines >= 6 && !plan.phases.includes('decharge')) out.push(`Pas de semaine de décharge sur ${plan.semaines} semaines : une semaine légère aide à encaisser le travail.`);
+  const parSemaine = jours.filter(Boolean).length;
+  const depuis = maintenant - 28 * JOUR;
+  const faites = seances.filter(s => !estSupprime(s) && lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) >= depuis).length / 4;
+  if (faites >= 1 && parSemaine > faites * 1.5 && parSemaine - faites >= 2) out.push(`La charge monte vite : ${parSemaine} séances par semaine contre ${String(Math.round(faites * 10) / 10).replace('.', ',')} ces 4 dernières semaines.`);
+  if (jours.filter(grimpe).length >= 5) out.push('Cinq jours de grimpe ou plus par semaine : garde au moins deux jours sans grimpe.');
+  return out;
+}
+const NOMS_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+
+/**
+ * Q159 : feux verts d'un modèle relatif au niveau du grimpeur (« son niveau + n crans »).
+ * @param {Array<{discipline: 'bloc'|'voie', crans: number, blocs: number, inclinaison?: string}>} relatifs
+ * @param {(d: 'bloc'|'voie') => string|null} niveauDe
+ */
+export function feuxRelatifs(relatifs, niveauDe) {
+  return relatifs.map(r => {
+    const echelle = COMMUNE[r.discipline];
+    const n = niveauDe(r.discipline);
+    const i = n ? echelle.indexOf(n) : Math.floor(echelle.length / 3);
+    return { discipline: r.discipline, cote: echelle[Math.max(0, Math.min(echelle.length - 1, i + r.crans))], blocs: r.blocs, ...(r.inclinaison ? { inclinaison: r.inclinaison } : {}) };
+  });
+}

@@ -254,3 +254,49 @@ export function depuisLeDebut(seances, passages, trouver, d) {
   const b = bilanPeriode(seances, passages, trouver, 0, Infinity, d);
   return { premier: Number.isFinite(premier) ? premier : null, ...b };
 }
+
+/**
+ * Q155 (0.6.9) : les records d'une période, calculés (rien à noter) : nouvelle meilleure cote,
+ * premier dévers ou toit réussi, niveau consolidé qui monte.
+ * @param {Element[]} passages @param {Trouver} trouver @param {number} de @param {number} a
+ * @returns {Array<{genre: 'cote'|'devers'|'niveau', discipline: Discipline, valeur: string}>}
+ */
+export function recordsPeriode(passages, trouver, de, a) {
+  /** @type {Array<{genre: 'cote'|'devers'|'niveau', discipline: Discipline, valeur: string}>} */
+  const out = [];
+  const ok = vivants(passages).filter(p => lire(p, 'resultat') === 'ok');
+  for (const d of /** @type {Discipline[]} */ (['bloc', 'voie'])) {
+    const meilleur = (/** @type {Element[]} */ l) => l.map(p => coteCommune(p, trouver)).filter(c => c && c.discipline === d).reduce((m, c) => !m || rang(d, /** @type {any} */ (c).eq) > rang(d, m) ? /** @type {any} */ (c).eq : m, /** @type {string|null} */ (null));
+    const avant = meilleur(ok.filter(p => heure(p) < de));
+    const pendant = meilleur(ok.filter(p => heure(p) >= de && heure(p) < a));
+    if (pendant && (!avant || rang(d, pendant) > rang(d, avant))) out.push({ genre: 'cote', discipline: d, valeur: pendant });
+    const raide = (/** @type {Element} */ p) => { const b = trouver(String(lire(p, 'bloc', ''))); return b && lire(b, 'discipline', 'bloc') === d && ['devers', 'toit'].includes(String(lire(b, 'inclinaison', ''))); };
+    if (!ok.some(p => heure(p) < de && raide(p))) { const p = ok.find(p => heure(p) >= de && heure(p) < a && raide(p)); if (p) out.push({ genre: 'devers', discipline: d, valeur: String(coteCommune(p, trouver)?.eq ?? '') }); }
+    const n0 = niveauConsolide(d, passages, trouver, de - 1), n1 = niveauConsolide(d, passages, trouver, Math.min(a, Date.now()) - 1);
+    if (n1 && (!n0 || rang(d, n1) > rang(d, n0))) out.push({ genre: 'niveau', discipline: d, valeur: n1 });
+  }
+  return out;
+}
+
+/**
+ * Q160 : les 12 derniers mois comparés aux 12 d'avant (séances, temps, passages, réussis).
+ * @param {Element[]} seances @param {Element[]} passages @param {Trouver} trouver @param {number} [maintenant]
+ */
+export function anneeGlissante(seances, passages, trouver, maintenant = Date.now()) {
+  const an = 365 * JOUR;
+  return { recente: bilanPeriode(seances, passages, trouver, maintenant - an, maintenant, null), avant: bilanPeriode(seances, passages, trouver, maintenant - 2 * an, maintenant - an, null) };
+}
+
+/**
+ * Q160 : réussite par inclinaison, trimestre par trimestre (4 derniers trimestres, le plus ancien d'abord).
+ * @param {Discipline} d @param {Element[]} passages @param {Trouver} trouver @param {number} [maintenant]
+ * @returns {Array<{debut: number, par: Record<string, {ok: number, total: number}>}>}
+ */
+export function inclinaisonTrimestres(d, passages, trouver, maintenant = Date.now()) {
+  const m = new Date(maintenant); const t0 = new Date(m.getFullYear(), Math.floor(m.getMonth() / 3) * 3, 1);
+  return Array.from({ length: 4 }, (_, i) => {
+    const de = new Date(t0.getFullYear(), t0.getMonth() - (3 - i) * 3, 1).getTime();
+    const a = new Date(t0.getFullYear(), t0.getMonth() - (3 - i) * 3 + 3, 1).getTime();
+    return { debut: de, par: parInclinaison(d, passages, trouver, de, a) };
+  });
+}

@@ -24,7 +24,7 @@ import { estElement } from './sauvegarde.js';
  * @property {string} carnet  son carnet
  * @property {{chiffrement: Jwk, signature: Jwk}} cles
  */
-/** @typedef {{douleurs: boolean, notes: boolean}} Sante */
+/** @typedef {{douleurs: boolean, notes: boolean, mesures?: boolean}} Sante */
 
 export const FORMAT_FICHE = 'grimpred-lien';
 export const FORMAT_ENVOI = 'grimpred-envoi';
@@ -145,7 +145,7 @@ export function lireEnvoi(texte) {
     const o = JSON.parse(texte);
     if (o?.format !== FORMAT_ENVOI || o.version > VERSION) return null;
     if (typeof o.de !== 'string' || typeof o.pour !== 'string' || !Number.isInteger(o.n) || typeof o.donnees !== 'string' || typeof o.sig !== 'string') return null;
-    return { de: o.de, pour: o.pour, n: o.n, cree: Number(o.cree) || 0, fin: o.fin === true, sante: o.sante && typeof o.sante === 'object' ? { douleurs: o.sante.douleurs === true, notes: o.sante.notes === true } : null };
+    return { de: o.de, pour: o.pour, n: o.n, cree: Number(o.cree) || 0, fin: o.fin === true, sante: o.sante && typeof o.sante === 'object' ? { douleurs: o.sante.douleurs === true, notes: o.sante.notes === true, mesures: o.sante.mesures === true } : null };
   } catch { return null; }
 }
 
@@ -184,7 +184,7 @@ export const JAMAIS_ENVOYES = ['photo'];
 
 /**
  * Ce qui part dans un envoi.
- * - grimpeur → coach : son carnet, sauf la santé non autorisée (douleurs ; notes) ;
+ * - grimpeur → coach : son carnet, sauf la santé non autorisée (douleurs ; notes ; mesures) ;
  * - coach → grimpeur : le carnet de ce grimpeur tel que le coach le tient ;
  * - toujours : les salles (publiques) ; jamais : identité, liens, registre.
  * @param {Element[]} tous @param {{carnet: string, role: Role, sante?: Sante}} o
@@ -195,6 +195,7 @@ export function aEnvoyer(tous, o) {
   const sante = o.sante ?? { douleurs: false, notes: false };
   return tous.filter(e => !LOCAUX.has(e.type) && (COMMUNS.has(e.type) || e.carnet === o.carnet))
     .filter(e => o.role === 'coach' || e.type !== 'douleur' || sante.douleurs)
+    .filter(e => o.role === 'coach' || e.type !== 'mesure' || sante.mesures === true)   // Q153
     .map(e => {
       const retirer = [...JAMAIS_ENVOYES, ...(o.role === 'coach' || sante.notes ? [] : NOTES)].filter(n => n in e.champs);
       if (!retirer.length) return e;

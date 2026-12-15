@@ -11,15 +11,18 @@ import { ecranBibliotheque, etatFiche } from './bibliotheque.js';
 import { etat as etatSauv, changementsDepuis, rappelDu } from './sauvegarde.js';
 import { lireEntete } from '../noyau/sauvegarde.js';
 import { afficherReglages } from './reglages.js';
+import { ecranAide } from './aide.js';
 import { ouvrirSauvegarde, integrer, ecranResume } from './sauvegarde.js';
 import { importerSalle } from './salles.js';
 import { recevoir } from './coach.js';
 import { FORMAT_SALLE } from '../noyau/partageSalle.js';
+import { lireGrimpe } from '../noyau/importGrimpe.js';
+import { ecranReprise } from './reprise.js';
 
 const O = T.outils;
 
 /**
- * « Ouvrir un fichier » : sauvegarde, salle partagée, fiche de lien ou envoi.
+ * « Ouvrir un fichier » : sauvegarde, salle partagée, fiche de lien, envoi, ou export de Grimpe (v0.7).
  * @param {HTMLElement} racine @param {() => void} retour
  */
 export async function ouvrirUnFichier(racine, retour) {
@@ -36,6 +39,8 @@ export async function ouvrirUnFichier(racine, retour) {
     }, f);
     return;
   }
+  const grimpe = lireGrimpe(f.texte);
+  if (grimpe) { ecranReprise(racine, retour, grimpe); return; }
   if (f.texte.includes(`"${FORMAT_SALLE}"`)) { if (await importerSalle(f.texte)) retour(); return; }
   try { await recevoir(racine, retour, f); } catch { message(T.coach.pasUnFichier); }
 }
@@ -60,6 +65,8 @@ export function ongletOutils(racine, nav) {
         grandeTuile({ teinte: due || jours < 0 ? 'var(--orange)' : 'var(--ok)', ico: ICO.sauve, titre: O.sauvegarde, grand: jours < 0 ? T.sauvegarde.jamais : T.sauvegarde.ilYa(jours), sous: due && n > 0 ? O.aFaire(n) : '', onclick: () => afficherReglages(racine, o, 'sauvegarde'), nom: 'sauvegarde' }),
         grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.recoit, titre: O.ouvrir, sous: O.ouvrirSous, onclick: () => ouvrirUnFichier(racine, nav.revenir), nom: 'ouvrir' }),
         grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.donnees, titre: O.donnees, sous: O.donneesSous, onclick: () => afficherReglages(racine, o, 'donnees'), nom: 'donnees' }),
-        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.reglages, titre: O.reglages, sous: O.reglagesSous, onclick: () => afficherReglages(racine, o, 'reglages'), nom: 'reglages' })))
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.reglages, titre: O.reglages, sous: O.reglagesSous, onclick: () => afficherReglages(racine, o, 'reglages'), nom: 'reglages' }),
+        // Q163 : la tuile Aide (mode d'emploi, lexique)
+        grandeTuile({ teinte: 'var(--rubrique)', ico: ICO.aide, titre: T.aide.tuile, sous: T.aide.tuileSous, onclick: () => ecranAide(racine, nav.revenir), nom: 'aide' })))
   ];
 }

@@ -9,7 +9,7 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { JOUR, lundi } from '../noyau/calculs.js';
-import { phasesParDefaut, joursHabituels, filRougePropose, proposer, semainesDePratique, prochainLundi, etatCycle, CATEGORIES, PHASES } from '../noyau/assistant.js';
+import { phasesParDefaut, joursHabituels, filRougePropose, proposer, semainesDePratique, prochainLundi, etatCycle, CATEGORIES, PHASES, alertesPlan, feuxRelatifs } from '../noyau/assistant.js';
 import { parInclinaison, causes } from '../noyau/progres.js';
 import { avancementCritere, statut } from '../noyau/plan.js';
 import { COMMUNE } from '../noyau/echelles.js';
@@ -18,6 +18,7 @@ import { editeurCriteres, objectifActif, jalonsDe } from './objectif.js';
 import { programmeActif } from './programme.js';
 import { carteT, ICO } from './tuiles.js';
 import { etatJalons } from '../noyau/plan.js';
+import { estCoach } from './coach.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {import('../noyau/assistant.js').Plan} Plan */
@@ -94,6 +95,10 @@ export function assistant(racine, retour, fini, existant, modele) {
     plan.phases = structuredClone(lire(m, 'phases', phasesParDefaut(plan.semaines)));
     plan.filRouge = String(lire(m, 'filRouge', ''));
     plan.feux = structuredClone(lire(m, 'feux', plan.feux));
+    // Q159 : un modèle relatif suit le niveau du grimpeur (« son niveau + n crans »)
+    /** @type {any} */
+    const rel = lire(m, 'feuxRelatifs', null);
+    if (Array.isArray(rel) && rel.length) plan.feux = feuxRelatifs(rel, d => niveauConsolide(d, mesPassages(), coffre.trouver));
     dessiner();
   };
 
@@ -189,13 +194,13 @@ function proposition(racine, plan, retour, fini, existant) {
       const ss = mesSeances();
       for (const p of prevuesDuCycle(existant)) if (Number(lire(p, 'jour', 0)) >= auj && statut(p, ss) !== 'faite' && statut(p, ss) !== 'en-cours') await changer(p, { supprime: true });
       await changer(existant, { titre: plan.titre.trim(), debut: plan.debut, semaines: plan.semaines, jours: plan.jours, phases: plan.phases, filRouge: plan.filRouge, feux: plan.feux });
-      for (const s of seances) await ajouter('prevue', { programme: lire(existant, 'programme', prog.id), cycle: existant.id, phase: s.phase, jour: s.jour, activite: s.activite, salle: '', titre: s.titre, consigne: s.consigne, etapes: s.etapes });
+      for (const s of seances) await ajouter('prevue', { programme: lire(existant, 'programme', prog.id), cycle: existant.id, phase: s.phase, jour: s.jour, activite: s.activite, salle: '', titre: s.titre, consigne: s.consigne, etapes: s.etapes, planB: s.planB });
       message(C.modifie);
       fini();
       return;
     }
     const cycle = await ajouter('cycle', { programme: prog.id, titre: plan.titre.trim(), debut: plan.debut, semaines: plan.semaines, jours: plan.jours, phases: plan.phases, filRouge: plan.filRouge, feux: plan.feux });
-    for (const s of seances) await ajouter('prevue', { programme: prog.id, cycle: cycle.id, phase: s.phase, jour: s.jour, activite: s.activite, salle: '', titre: s.titre, consigne: s.consigne, etapes: s.etapes });
+    for (const s of seances) await ajouter('prevue', { programme: prog.id, cycle: cycle.id, phase: s.phase, jour: s.jour, activite: s.activite, salle: '', titre: s.titre, consigne: s.consigne, etapes: s.etapes, planB: s.planB });
     message(C.cree);
     fini();
   };
@@ -203,6 +208,8 @@ function proposition(racine, plan, retour, fini, existant) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', C.proposition)),
     h('div.contenu',
       h('section.carte', h('b', { style: 'font-size:18px' }, plan.titre), h('span.petit', `${date(plan.debut, { day: 'numeric', month: 'long' })} · ${plan.semaines} sem. · ${C.seancesN(seances.length)}${plan.filRouge ? ' · ' + C.filRouge + ' : ' + plan.filRouge : ''}`)),
+      // Q159 : alertes (des conseils, jamais bloquants)
+      ...alertesPlan(plan, mesSeances()).map(a => h('div.rappel', { style: 'padding:10px 14px;font-size:14px;line-height:1.4' }, h('b', C.conseil), ' ', a)),
       ...parSemaine.map((ss, w) => h('div.groupe',
         h('span.titre', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px' }, `${C.semaineN(w + 1)} · ${date(lundi(plan.debut + w * 7 * JOUR + JOUR), { day: 'numeric', month: 'short' })}`, h('span.phase', { class: plan.phases[w] }, C.phasesNoms[plan.phases[w]])),
         h('div.lignes', ...ss.map(s => h('button.ligne', { on: { click: () => panneau(s.titre, () => [h('ol', { style: 'margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4' }, ...s.etapes.map(e => h('li', e)))]) } },
@@ -262,11 +269,23 @@ export function carteCycle(racine, c, ici) {
 export function enregistrerModele(c, apres) {
   panneau(C.enregistrerModele, fermer => {
     const nom = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', value: String(lire(c, 'titre', '')), maxlength: 60 }));
+    // Q159 : pour un coach, des feux verts relatifs au niveau (« son niveau + n crans ») servent à d'autres grimpeurs
+    /** @type {Array<{discipline: 'bloc'|'voie', cote: string, blocs: number, inclinaison?: string}>} */
+    const feux = lire(c, 'feux', []);
+    let relatif = estCoach() && feux.length > 0;
+    const inter = h('button.carte-lien', { role: 'switch', 'aria-checked': String(relatif), on: { click: () => { relatif = !relatif; inter.setAttribute('aria-checked', String(relatif)); inter.querySelector('.interrupteur')?.setAttribute('aria-checked', String(relatif)); } } },
+      h('span.corps', { style: 'gap:2px' }, h('b', C.relatif), h('span.petit', C.relatifAide)), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(relatif) }));
     return [h('label.champ', C.nomModele, nom),
+      estCoach() && feux.length > 0 && inter,
       h('button.btn.principal', { on: { click: async () => {
-        await ajouter('modele', { nom: nom.value.trim() || String(lire(c, 'titre', '')), semaines: lire(c, 'semaines', 8), jours: lire(c, 'jours', {}), phases: lire(c, 'phases', []), filRouge: lire(c, 'filRouge', ''), feux: lire(c, 'feux', []) });
+        const rel = relatif ? feux.map(f => {
+          const e = COMMUNE[f.discipline]; const n = niveauConsolide(f.discipline, mesPassages(), coffre.trouver);
+          return { discipline: f.discipline, crans: n ? e.indexOf(f.cote) - e.indexOf(n) : 1, blocs: f.blocs, ...(f.inclinaison ? { inclinaison: f.inclinaison } : {}) };
+        }) : null;
+        await ajouter('modele', { nom: nom.value.trim() || String(lire(c, 'titre', '')), semaines: lire(c, 'semaines', 8), jours: lire(c, 'jours', {}), phases: lire(c, 'phases', []), filRouge: lire(c, 'filRouge', ''), feux, feuxRelatifs: rel });
         fermer(); message(C.modeleEnregistre); apres();
       } } }, T.objectif.enregistrer)];
   });
 }
+
 

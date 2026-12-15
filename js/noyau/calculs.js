@@ -135,3 +135,20 @@ export function finAutomatique(seance, passages, maintenant = Date.now()) {
   const dernier = passages.filter(p => !estSupprime(p)).reduce((m, p) => Math.max(m, Number(lire(p, 'heure', 0))), debut);
   return maintenant - dernier > ARRET_AUTO_MS ? dernier : null;
 }
+
+/**
+ * Q154 (0.6.8) : comment un bloc a été réussi la première fois, calculé à partir des passages
+ * (« à vue » se coche ; flash = ✓ au premier essai ; sinon après n essais).
+ * @param {import('./modele.js').Element[]} passages les passages d'un bloc, d'un carnet
+ * @returns {{style: 'a-vue'|'flash'|'travail', essais: number, heure: number}|null}
+ */
+export function premiereReussite(passages) {
+  const ps = [...passages].filter(p => !lireChamp(p, 'supprime')).sort((a, b) => Number(lireChamp(a, 'heure')) - Number(lireChamp(b, 'heure')));
+  const i = ps.findIndex(p => lireChamp(p, 'resultat') === 'ok');
+  if (i < 0) return null;
+  const p = ps[i];
+  const style = i === 0 ? (lireChamp(p, 'aVue') ? 'a-vue' : 'flash') : 'travail';
+  return { style, essais: i + 1, heure: Number(lireChamp(p, 'heure')) || 0 };
+}
+/** @param {import('./modele.js').Element} e @param {string} c */
+function lireChamp(e, c) { return /** @type {any} */ (e.champs)[c]?.v; }

@@ -13,6 +13,10 @@ import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, chargerEtat } f
 import { revoirCle, creerCle } from './secours.js';
 import { changerCode, activerFaceId } from './code.js';
 import { message } from './dom.js';
+import { ecranAllumeVoulu, fixerEcranAllume } from '../adaptateurs/eveil.js';
+import { sonVoulu, fixerSon } from '../adaptateurs/son.js';
+import { reposParDefaut } from './seance.js';
+import { derniereErreur, panneauErreur } from './aide.js';
 
 /** @typedef {'infos'|'sauvegarde'|'donnees'|'reglages'} Partie */
 
@@ -87,6 +91,13 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
     reglages: () => [
       h('div.groupe', h('span.titre', `${T.reglages.apparence} · ${T.reglages.autoAide}`),
         h('div.segments', { role: 'group', 'aria-label': T.reglages.apparence }, seg('auto', T.reglages.auto), seg('clair', T.reglages.clair), seg('sombre', T.reglages.sombre))),
+      // Q148 : pendant une séance (réglages de ce téléphone)
+      h('div.groupe', h('span.titre', T.reglages.seance),
+        h('div.lignes',
+          interr(T.reglages.ecranAllume, ecranAllumeVoulu(), v => fixerEcranAllume(v), T.reglages.ecranAllumeAide),
+          ligne(T.reglages.reposBloc, T.reglages.minutes(reposParDefaut('bloc')), () => dureeRepos('bloc'), T.reglages.reposAide),
+          ligne(T.reglages.reposVoie, T.reglages.minutes(reposParDefaut('voie')), () => dureeRepos('voie')),
+          interr(T.reglages.sonRepos, sonVoulu(), v => fixerSon(v)))),
       h('div.groupe', h('span.titre', T.reglages.securite),
         h('div.lignes',
           h('div.ligne', h('span.lib', T.reglages.ouvrirAvec), h('span.val', m ? T.reglages.modes[m.mode] : '—')),
@@ -94,6 +105,8 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
           m?.mode === 'code' && ligne(R.activerFaceId, '', () => activerFaceId(racine, ici), R.activerFaceIdAide),
           m?.mode === 'faceid' && ligne(R.retirerFaceId, '', async () => { await coffre.retirerFaceId(); message(T.code.faceIdRetire); ici(); }),
           m?.mode !== 'sans' && ligne(T.reglages.reverrouiller, T.reglages.minutes(Number(localStorage.getItem('grimpred-reverrouillage')) || 5), () => panneau(T.reglages.reverrouiller, fermer => [1, 5, 15, 30].map(n => h('button.boite', { 'aria-pressed': String((Number(localStorage.getItem('grimpred-reverrouillage')) || 5) === n), style: 'min-height:48px;font-size:15px', on: { click: () => { localStorage.setItem('grimpred-reverrouillage', String(n)); fermer(); ici(); } } }, T.reglages.minutes(n)))), T.reglages.reverrouillerAide))),
+      // Q163 : la dernière erreur de l'app, à envoyer pendant les tests
+      h('div.lignes', ligne(T.aide.derniereErreur, derniereErreur() ? new Date(/** @type {any} */ (derniereErreur()).t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }) : '—', () => panneauErreur(ici), T.aide.derniereErreurAide)),
       h('p.petit', { style: 'text-align:center' }, T.reglages.version(VERSION))],
     sauvegarde: () => [
       h('section.carte.etat-sauvegarde', h('b', etatSauv.derniere ? R.derniere(jourCourt(etatSauv.derniere)) : R.jamais)),
@@ -108,6 +121,11 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
       h('div.carte', h('p.aide', T.reglages.donneesAide), h('button.btn.danger', { on: { click: confirmer } }, T.reglages.effacer))]
   };
 
+  /** Interrupteur sur une ligne. @param {string} lib @param {boolean} on @param {(v: boolean) => void} fixer @param {string} [aide] */
+  const interr = (lib, on, fixer, aide) => h('button.ligne', { role: 'switch', 'aria-checked': String(on), on: { click: () => { fixer(!on); ici(); } } },
+    h('span.lib', lib, aide ? h('span.petit', aide) : null), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(on) }));
+  const dureeRepos = (/** @type {string} */ act) => panneau(act === 'voie' ? T.reglages.reposVoie : T.reglages.reposBloc, fermer => [1, 2, 3, 4, 5, 6, 8].map(n =>
+    h('button.boite', { 'aria-pressed': String(reposParDefaut(act) === n), style: 'min-height:48px;font-size:15px', on: { click: () => { localStorage.setItem('grimpred-repos-' + act, String(n)); fermer(); ici(); } } }, T.reglages.minutes(n))));
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: o.retour } }, '‹'), h('h1', titres[partie])),
     h('div.contenu', ...groupes[partie]())));

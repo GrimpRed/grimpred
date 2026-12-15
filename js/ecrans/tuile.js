@@ -35,7 +35,7 @@ export function nomDuBloc(bloc) {
 /**
  * @param {Element} bloc
  * @param {Niveau[]} echelle  niveaux de la salle pour cette discipline
- * @param {{taille?: 'grande'|'petite', choisie?: boolean, marque?: HTMLElement|null, onclick?: () => void}} [o]
+ * @param {{taille?: 'grande'|'petite', choisie?: boolean, marque?: HTMLElement|null, onclick?: () => void, etoile?: boolean}} [o]
  */
 export function tuile(bloc, echelle, o = {}) {
   const couleur = teinte(String(lire(bloc, 'couleur', 'blanc')), String(lire(bloc, 'nuance', '')));
@@ -46,7 +46,7 @@ export function tuile(bloc, echelle, o = {}) {
   return h('button.tuile', {
     class: [o.taille === 'grande' ? 'grande' : '', o.choisie ? 'choisie' : '', couleur.fond === COULEURS.blanc.fond ? 'claire' : ''].join(' '),
     style: `background:${couleur.fond};color:${couleur.encre}`,
-    'aria-label': `${nomDuBloc(bloc)}${bas ? ', ' + bas : ''}`,
+    'aria-label': `${nomDuBloc(bloc)}${bas ? ', ' + bas : ''}${o.etoile ? ', à essayer' : ''}`,
     'aria-pressed': o.choisie ? 'true' : undefined,
     on: o.onclick ? { click: o.onclick } : undefined
   },
@@ -57,7 +57,8 @@ export function tuile(bloc, echelle, o = {}) {
     : niveau.length > 3
     ? [h('span.haut', h('span.cote.longue', niveau)), h('span.bas-tuile.avec-incl', inclinaison(incl.trace), h('span', bas))]
     : [h('span.haut', h('span.cote', niveau), inclinaison(incl.trace)), h('span.bas-tuile', bas)]),
-  o.marque ?? null);
+  o.marque ?? null,
+  o.etoile ? h('span.etoile-tuile', { 'aria-hidden': 'true' }, '★') : null);   // Q157
 }
 
 /**

@@ -66,7 +66,8 @@ export function ongletProfil(racine, nav) {
       photo ? h('img', { src: photo, alt: '' }) : h('span.initiale-profil', (prenom.trim()[0] ?? '•').toUpperCase()),
       h('span.badge-photo', { 'aria-hidden': 'true' }, picto(ICO.photo, { taille: 13 }))),
     h('span.corps',
-      h('b.prenom', prenom || T.profil.titre),
+      // F10 : sans prénom, on invite à l'ajouter plutôt que de répéter « Mon profil »
+      prenom ? h('b.prenom', prenom) : h('button.niveau-lien', { on: { click: () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'infos') } }, `${P.ajoutePrenom} ›`),
       h('span.role', coach ? P.grimpeurCoach : P.grimpeur),
       niveaux && h('button.niveau-lien', { on: { click: nav.evolution } }, `${niveaux} ›`)));
 

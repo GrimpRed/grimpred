@@ -12,13 +12,17 @@ import { ajouter, changer, monCarnet, choisirCarnet, proprietaire, supprimer } f
 import { estCoach, grimpeurs, grimpeurDe, pastille, nomDuCarnet } from './coach.js';
 import { nouvelId } from '../noyau/ids.js';
 import { lire } from '../noyau/modele.js';
-import { duree, chrono } from '../noyau/calculs.js';
-import { duJour, seanceDe, etapesDe } from '../noyau/plan.js';
+import { duree, chrono, hm, niveauConsolide } from '../noyau/calculs.js';
+import { COMMUNE } from '../noyau/echelles.js';
+import { duJour, seanceDe, etapesDe, dureeHabituelle } from '../noyau/plan.js';
 import { prevues, ligneAFaire, prevueDe } from './programme.js';
 import { teinte } from '../noyau/echelles.js';
 import { tuile, nomDuBloc, court } from './tuile.js';
 import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc } from './salles.js';
 import { vibrer } from '../adaptateurs/vibrer.js';
+import { garderEveille } from '../adaptateurs/eveil.js';
+import { carteMot } from './motcoach.js';
+import { preparerSon, bip } from '../adaptateurs/son.js';
 import { FORME, batterie } from './bilan.js';
 import { COULEURS_SALLES } from './salles.js';
 
@@ -30,6 +34,9 @@ const ACTIVITES = /** @type {const} */ (['bloc', 'voie', 'maison', 'course']);
 
 /** @type {number|undefined} */
 let minuterie;
+
+/** Repos par défaut d'une activité, en minutes (Q148 : Bloc 3, Voie 5, réglable). @param {string} act */
+export function reposParDefaut(act) { return Number(localStorage.getItem('grimpred-repos-' + act)) || (act === 'voie' ? 5 : 3); }
 
 /**
  * Panneau « Nouvelle séance ». Avec une séance prévue (v0.4), l'activité et la
@@ -174,13 +181,14 @@ function marque(ici, tous) {
  * @param {HTMLElement} racine
  * @param {string} id
  * @param {{retour: () => void, bilan: (id: string) => void}} nav
- * @param {{choisi?: string, cote?: string, secteur?: string, ressenti?: string}} [vue]
+ * @param {{choisi?: string, cote?: string, secteur?: string, ressenti?: string, filtre?: string}} [vue]
  */
 export function ecranSeance(racine, id, nav, vue = {}) {
   clearInterval(minuterie);
   const seance = coffre.trouver(id);
   if (!seance || lire(seance, 'fin', 0)) { nav.retour(); return; }
   choisirCarnet(seance.carnet);   // ce qui est noté va dans le carnet de cette séance (v0.6)
+  garderEveille(true);            // Q148 : l'écran reste allumé pendant la séance
   const groupeId = String(lire(seance, 'groupe', ''));
   const membres = groupeId ? coffre.liste('seance').filter(x => lire(x, 'groupe', '') === groupeId && !lire(x, 'fin', 0)) : [];
   const act = /** @type {Activite} */ (lire(seance, 'activite', 'bloc'));
@@ -191,22 +199,32 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   /** @type {Array<{debut: number, fin?: number}>} */
   const pauses = lire(seance, 'pauses', []);
   const enPause = pauses.some(p => !p.fin);
-  const ici = (/** @type {typeof vue} */ v = {}) => ecranSeance(racine, id, nav, { secteur: vue.secteur, ...v });
+  const ici = (/** @type {typeof vue} */ v = {}) => ecranSeance(racine, id, nav, { secteur: vue.secteur, filtre: vue.filtre, ...v });
   const gChoisi = membres.length > 1 ? grimpeurDe(seance.carnet) : undefined;
   const couleurGroupe = gChoisi ? String(Number(lire(gChoisi, 'couleur', 0)) % 8) : '';
 
   // chrono, repos
+  const dH = dureeHabituelle(coffre.liste('seance').filter(x => x.carnet === seance.carnet && x.id !== id), act);
+  const pausesMs = pauses.reduce((n, p) => n + ((p.fin ?? Date.now()) - p.debut), 0);
+  const finEstimee = dH ? new Date(Number(lire(seance, 'debut', 0)) + dH + pausesMs).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : '';
   const affChrono = h('span.chrono', { 'aria-live': 'off' }, chrono(duree(seance)));
   const finRepos = Number(sessionStorage.getItem('repos-' + id) || 0);
   // Remarque du 14/12 : le compte à rebours s'affiche dans le bouton Repos ; « Repos » en grand quand il ne tourne pas
   const libRepos = h('span.lib-repos', X.reposBtn);
   const affRepos = h('b.temps-repos');
-  const btnRepos = h('button.btn.blanc.btn-repos', { on: { click: () => repos() } }, libRepos, affRepos);
+  // Q148 : toucher = repos par défaut de l'activité (ou arrêter) ; appui long = une autre durée
+  const reposDefaut = reposParDefaut(act);
+  let appui = 0, long = false;
+  const btnRepos = h('button.btn.blanc.btn-repos', { 'aria-label': finRepos > Date.now() ? X.reposArreter : X.reposLancer(reposDefaut), on: {
+    pointerdown: () => { long = false; appui = window.setTimeout(() => { long = true; preparerSon(); repos(); }, 550); },
+    pointerup: () => clearTimeout(appui), pointerleave: () => clearTimeout(appui),
+    contextmenu: (/** @type {Event} */ e) => e.preventDefault(),
+    click: () => { if (long) return; preparerSon(); if (finRepos > Date.now()) { sessionStorage.removeItem('repos-' + id); ici({}); } else { sessionStorage.setItem('repos-' + id, String(Date.now() + reposDefaut * 60_000)); ici({}); } } } }, libRepos, affRepos);
   const tic = () => {
     affChrono.textContent = chrono(duree(seance));
     const reste = finRepos - Date.now();
     if (finRepos && reste > 0) { affRepos.textContent = chrono(reste); btnRepos.classList.add('en-cours'); }
-    else if (finRepos && reste <= 0 && affRepos.textContent) { affRepos.textContent = ''; btnRepos.classList.remove('en-cours'); sessionStorage.removeItem('repos-' + id); vibrer(); }
+    else if (finRepos && reste <= 0 && affRepos.textContent) { affRepos.textContent = ''; btnRepos.classList.remove('en-cours'); sessionStorage.removeItem('repos-' + id); vibrer(); bip(); }
   };
   tic();
   if (!enPause) minuterie = window.setInterval(tic, 1000);
@@ -217,7 +235,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     await changer(seance, { pauses: p });
     ici({});
   };
-  const repos = () => panneau(X.repos, fermer => [1, 2, 3, 4, 5].map(m => h('button.boite', { style: 'min-height:48px;font-size:15px', on: { click: () => { sessionStorage.setItem('repos-' + id, String(Date.now() + m * 60_000)); fermer(); ici({}); } } }, X.minutes(m))));
+  const repos = () => panneau(X.repos, fermer => [1, 2, 3, 4, 5, 6, 8].map(m => h('button.boite', { style: 'min-height:48px;font-size:15px', on: { click: () => { sessionStorage.setItem('repos-' + id, String(Date.now() + m * 60_000)); fermer(); ici({}); } } }, X.minutes(m))));
 
   // noter
   /** @param {'ok'|'sec'|'echec'} r */
@@ -241,6 +259,16 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         h('div.boites', { style: 'grid-template-columns:repeat(3,1fr)' }, ...['1', '2', '3+'].map(n => h('button.boite', { 'aria-pressed': String(lire(dernier, 'repos', '') === n), on: { click: async () => { await changer(dernier, { repos: n }); fermer(); } } }, n)))),
       act === 'voie' && dernier && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', X.assuragePassage),
         h('div.boites', { style: 'grid-template-columns:repeat(3,1fr)' }, ...Object.entries(X.assurages).map(([k, lib]) => h('button.boite', { 'aria-pressed': String(lire(dernier, 'assurage', '') === k), on: { click: async () => { await changer(dernier, { assurage: k }); fermer(); } } }, lib)))),
+      // Q165 : en groupe, le dernier passage se donne à un autre grimpeur (mauvaise initiale)
+      dernier && membres.length > 1 && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', X.donnerA),
+        h('div.rangee-initiales', ...membres.filter(m => m.id !== seance.id).map(m => h('button.initiale-btn', { on: { click: async () => {
+          const valeurs = Object.fromEntries(Object.entries(dernier.champs).filter(([k]) => k !== 'supprime').map(([k, c]) => [k, /** @type {any} */ (c).v]));
+          const ici2 = monCarnet(); choisirCarnet(m.carnet);
+          await ajouter('passage', { ...valeurs, seance: m.id });
+          choisirCarnet(ici2);
+          await supprimer([dernier]);
+          fermer(); message(X.donne(nomDuCarnet(m.carnet))); ici({});
+        } } }, pastille(grimpeurDe(m.carnet), false), h('span', nomDuCarnet(m.carnet)))))),
       !dernier && h('p.aide', X.rienAPreciser)
     ]);
   };
@@ -269,16 +297,36 @@ export function ecranSeance(racine, id, nav, vue = {}) {
 
   // grille
   const secteurs = salle ? secteursDe(salle.id, /** @type {any} */ (act)) : [];
-  const projets = new Set(coffre.liste('projet').filter(p => p.carnet === monCarnet() && lire(p, 'actif', false)).map(p => String(lire(p, 'bloc', ''))));
-  const blocs = salle ? blocsDe(salle.id).filter(b => lire(b, 'discipline', 'bloc') === act && !lire(b, 'archive', false) && (!vue.secteur || lire(b, 'secteur', '') === vue.secteur))
-    .sort((a, b) => (projets.has(b.id) ? 1 : 0) - (projets.has(a.id) ? 1 : 0) || echelle.findIndex(x => x.n === lire(a, 'niveau')) - echelle.findIndex(x => x.n === lire(b, 'niveau'))) : [];
+  const mesProjets = coffre.liste('projet').filter(p => p.carnet === monCarnet());
+  const projets = new Set(mesProjets.filter(p => lire(p, 'actif', false)).map(p => String(lire(p, 'bloc', ''))));
+  // Q157 : les ★ « à essayer » viennent en tête, après les projets
+  const etoiles = new Set(mesProjets.filter(p => lire(p, 'etoile', false)).map(p => String(lire(p, 'bloc', ''))));
+  // Q130 : filtres sur la grille (Ma cote · Projets · Jamais · À retenter)
+  const mesPassages = coffre.liste('passage').filter(p => p.carnet === monCarnet());
+  const niveau = grimpe ? niveauConsolide(/** @type {any} */ (act), mesPassages, coffre.trouver) : null;
+  const commune = grimpe ? COMMUNE[/** @type {'bloc'|'voie'} */ (act)] : [];
+  const iNiveau = niveau ? commune.indexOf(niveau) : -1;
+  /** @param {Element} b */
+  const essaisDe = (b) => mesPassages.filter(p => lire(p, 'bloc') === b.id);
+  /** @type {Record<string, (b: Element) => boolean>} */
+  const FILTRES = {
+    macote: b => { const eq = echelle.find(x => x.n === lire(b, 'niveau'))?.eq; const i = eq ? commune.indexOf(eq) : -1; return i >= 0 && Math.abs(i - iNiveau) <= 1; },
+    projets: b => projets.has(b.id) || etoiles.has(b.id),
+    jamais: b => essaisDe(b).length === 0,
+    retenter: b => { const e = essaisDe(b); return e.some(p => lire(p, 'resultat') === 'echec') && !e.some(p => lire(p, 'resultat') === 'ok'); }
+  };
+  const filtre = vue.filtre && FILTRES[vue.filtre] && (vue.filtre !== 'macote' || iNiveau >= 0) ? FILTRES[vue.filtre] : null;
+  const rang = (/** @type {Element} */ b) => projets.has(b.id) ? 2 : etoiles.has(b.id) ? 1 : 0;
+  const blocs = salle ? blocsDe(salle.id).filter(b => lire(b, 'discipline', 'bloc') === act && !lire(b, 'archive', false) && (!vue.secteur || lire(b, 'secteur', '') === vue.secteur) && (!filtre || filtre(b)))
+    .sort((a, b) => rang(b) - rang(a) || echelle.findIndex(x => x.n === lire(a, 'niveau')) - echelle.findIndex(x => x.n === lire(b, 'niveau'))) : [];
 
   const coteSansBloc = () => panneau(X.coteSansBloc, fermer => [h('div.boites', { style: `grid-template-columns:repeat(${Math.min(echelle.length, 5)},1fr)` },
     ...echelle.map(x => h('button.boite', { style: 'min-height:48px;font-size:17px', on: { click: () => { fermer(); ici({ cote: x.n }); } } }, x.n)))]);
 
   // fil de séance
   const fil = h('div.fil', { 'aria-label': X.fil },
-    h('b.fil-nb', String(ps.length)),
+    // F11 : « 0 passage », puis « 4 passages · 2 ✓ »
+    h('b.fil-nb', X.nbPassages(ps.length, ps.filter(p => lire(p, 'resultat') === 'ok').length)),
     ...ps.slice(-7).reverse().map(p => {  // Q31 : le plus récent à gauche, à côté du compteur
       const b = coffre.trouver(String(lire(p, 'bloc', '')));
       const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
@@ -311,7 +359,10 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     const p = coffre.trouver(vue.ressenti);
     bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.ressenti },
       h('div.tete-panneau', h('b', X.commentCetait), h('span.petit', X.facultatif)),
-      h('div.rangee', { style: 'flex-wrap:nowrap' }, ...Object.entries(X.ressentis).map(([k, lib]) => h('button.btn.moyen', { on: { click: async () => { if (p) await changer(p, { ressenti: k }); ici({}); } } }, lib))),
+      // Q154 : une seule rangée ; « À vue » s'ajoute quand c'est un flash (premier essai sur ce bloc)
+      h('div.rangee', { style: 'flex-wrap:nowrap' },
+        p && lire(p, 'bloc', '') && passagesDuBloc(String(lire(p, 'bloc', ''))).length === 1 && h('button.btn.moyen.a-vue', { 'aria-pressed': String(Boolean(lire(p, 'aVue', false))), on: { click: async () => { await changer(p, { aVue: !lire(p, 'aVue', false) }); ici({ ressenti: p.id }); } } }, X.aVue),
+        ...Object.entries(X.ressentis).map(([k, lib]) => h('button.btn.moyen', { on: { click: async () => { if (p) await changer(p, { ressenti: k }); ici({}); } } }, lib))),
       h('div.barre', h('span')));
     setTimeout(() => { if (racine.querySelector('.barre')) ici({}); }, 5000);
   } else {
@@ -340,17 +391,24 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       membres.length > 1 && h('span.petit', { style: 'text-align:center' }, T.coach.appuiLongIlPart),
       h('section.carte-chrono', { class: act },
         h('div', { style: 'display:flex;flex-direction:column;flex:1;justify-content:center' }, affChrono, enPause && h('span.petit', { style: 'font-weight:700' }, X.enPause),
-          act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? ''))),
+          act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
+          // Q158 : heure de fin estimée, d'après la durée habituelle de l'activité
+          finEstimee && h('span.petit.fin-estimee', T.prog.finEstimee(finEstimee))),
         h('div.boutons-chrono',
           h('button.btn.contour-blanc', { on: { click: pause } }, enPause ? X.reprendre : X.pause),
           btnRepos)),
+      carteMot(prevueDe(seance)),
       ligneAFaire(seance, () => ici({})),
       grimpe && fil,
       grimpe && secteurs.length > 0 && h('div.segments', { role: 'group', 'aria-label': T.salles.secteurs },
         h('button', { 'aria-pressed': String(!vue.secteur), on: { click: () => ici({ secteur: '' }) } }, T.salles.tout),
         ...secteurs.map(s => h('button', { 'aria-pressed': String(s.id === vue.secteur), on: { click: () => ici({ secteur: s.id }) } }, String(lire(s, 'nom', ''))))),
+      grimpe && salle && h('div.filtres.filtres-seance', { role: 'group', 'aria-label': X.filtres },
+        ...(/** @type {[string, string][]} */ ([['', T.salles.tout], ...(iNiveau >= 0 ? [['macote', X.filtreMaCote(niveau ?? '')]] : []), ['projets', X.filtreProjets], ['jamais', X.filtreJamais], ['retenter', X.filtreRetenter]]))
+          .map(([k, lib]) => h('button.puce', { 'aria-pressed': String((vue.filtre ?? '') === k), on: { click: () => ici({ filtre: k }) } }, lib))),
+      grimpe && salle && filtre && blocs.length === 0 && h('p.aide', X.filtreVide),
       grimpe && salle && h('div.grille.grande',
-        ...blocs.map(b => tuile(b, echelle, { taille: 'grande', choisie: b.id === vue.choisi, marque: marque(ps.filter(p => lire(p, 'bloc') === b.id), passagesDuBloc(b.id)), onclick: () => ici({ choisi: b.id }) })),
+        ...blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(ps.filter(p => lire(p, 'bloc') === b.id), passagesDuBloc(b.id)), onclick: () => ici({ choisi: b.id }) })),
         h('button.tuile-ajout', { on: { click: () => panneauBloc({ salle, discipline: /** @type {any} */ (act), secteur: vue.secteur }, b => ici({ choisi: b.id })) } }, act === 'bloc' ? T.salles.plusBloc : T.salles.plusVoie),
         echelle.length > 0 && h('button.tuile-ajout', { on: { click: coteSansBloc } }, X.plusCote)),
       grimpe && !salle && h('p.aide', X.sansSalle),
@@ -410,7 +468,7 @@ export function bilansDuGroupe(racine, groupe, nav) {
         const ps = passagesDe(x.id);
         const g = grimpeurDe(x.carnet);
         return h('button.ligne', { on: { click: () => { choisirCarnet(x.carnet); import('./bilan.js').then(b => b.ecranBilan(racine, x.id, () => { choisirCarnet(proprietaire()); ici(); })); } } },
-          pastille(g, true), h('span.lib', nomDuCarnet(x.carnet), h('span.petit', `${chrono(duree(x)).replace(/:\d\d$/, '')} · ${ps.filter(p => lire(p, 'resultat') === 'ok').length}/${ps.length}`)),
+          pastille(g, true), h('span.lib', nomDuCarnet(x.carnet), h('span.petit', T.coach.resumeGroupe(hm(duree(x)), ps.filter(p => lire(p, 'resultat') === 'ok').length, ps.length))),
           h('span.val', lire(x, 'bilanFait', false) ? T.coach.bilanFait : T.coach.aCompleter), h('span.val', '›'));
       })))));
 }

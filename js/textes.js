@@ -59,6 +59,7 @@ export const T = {
   attente: 'Un instant…',
   onglets: { profil: 'Mon profil', evolution: 'Évolution', programme: 'Programme', outils: 'Outils', seances: 'Programme', commencer: 'Commencer une séance', reprendre: (/** @type {string} */ d) => `Reprendre la séance en cours (${d})` },
   profil: {
+    ajoutePrenom: 'Ajoute ton prénom',
     titre: 'Mon profil', mesInfos: 'Mes infos', monObjectif: 'Mon objectif', mesJours: 'Mes jours', mesSalles: 'Mes salles', lesDeux: 'Les deux',
     grimpeur: 'Grimpeur', grimpeurCoach: 'Grimpeur et coach', aFixer: 'À fixer', jalon: (/** @type {number} */ i, /** @type {number} */ n) => `jalon ${i}/${n}`,
     joursHabituels: (/** @type {number} */ n) => n === 0 ? 'aucun jour habituel' : `${n} jour${n > 1 ? 's' : ''} habituel${n > 1 ? 's' : ''}`,
@@ -72,8 +73,25 @@ export const T = {
   },
   outils: {
     titre: 'Outils', biblio: 'Bibliothèque d\'exercices', biblioSous: (/** @type {number} */ n, /** @type {number} */ m) => `${n} fiches · ${m} maîtrisée${m > 1 ? 's' : ''}`,
-    sauvegarde: 'Sauvegarde', ouvrir: 'Ouvrir un fichier', ouvrirSous: 'sauvegarde, salle, fiche, envoi', donnees: 'Mes données', donneesSous: 'CSV · tout effacer',
+    sauvegarde: 'Sauvegarde', ouvrir: 'Ouvrir un fichier', ouvrirSous: 'sauvegarde, salle, fiche, envoi, Grimpe', donnees: 'Mes données', donneesSous: 'CSV · tout effacer',
     reglages: 'Réglages', reglagesSous: 'apparence, ouverture', aFaire: (/** @type {number} */ n) => `à faire · ${n} changement${n > 1 ? 's' : ''}`
+  },
+  reprise: {
+    titre: 'Reprendre Grimpe', fichier: 'Fichier de Grimpe', exporte: (/** @type {string} */ d) => `exporté le ${d}`,
+    carnets: (/** @type {number} */ n) => `${n} carnet${n > 1 ? 's' : ''}`, toi: 'ton carnet', grimpeurSansApp: 'grimpeur sans l\'app',
+    quoi: 'Ce qui est repris', quoiListe: ['Séances faites et passages', 'Salles, secteurs, blocs et voies', 'Douleurs et mesures', 'Grand objectif et jalons', 'Blocs construits (cycles) et séances prévues à venir', 'Suivi des exercices, favoris et fiches'],
+    pas: 'Les séances prévues passées et non faites ne sont pas reprises.',
+    deuxFois: 'Tu peux reprendre le même fichier une seconde fois : rien n\'est doublé, et ce que tu as changé ici est gardé.',
+    coachAide: 'Les autres carnets deviennent des grimpeurs sans l\'app dans Mes grimpeurs.',
+    reprendre: 'Reprendre', attente: 'Reprise en cours…', fini: 'Grimpe est repris', terminer: 'Terminer',
+    resume: (/** @type {{seances: number, passages: number, salles: number, blocs: number, douleurs: number, mesures: number, prevues: number, cycles: number}} */ r) => [
+      `${r.seances} séance${r.seances > 1 ? 's' : ''} · ${r.passages} passage${r.passages > 1 ? 's' : ''}`,
+      `${r.salles} salle${r.salles > 1 ? 's' : ''} · ${r.blocs} bloc${r.blocs > 1 ? 's' : ''} et voies`,
+      `${r.douleurs} douleur${r.douleurs > 1 ? 's' : ''} · ${r.mesures} mesure${r.mesures > 1 ? 's' : ''}`,
+      `${r.cycles} cycle${r.cycles > 1 ? 's' : ''} · ${r.prevues} séance${r.prevues > 1 ? 's' : ''} prévue${r.prevues > 1 ? 's' : ''}`],
+    sansDate: (/** @type {number} */ n) => `${n} passage${n > 1 ? 's' : ''} sans date ${n > 1 ? 'restent' : 'reste'} dans Grimpe (pas de jour où les ranger).`,
+    nouveaux: (/** @type {number} */ n) => `${n} élément${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} ou mis à jour.`,
+    rien: 'Rien de nouveau : tout était déjà là.'
   },
   coach: {
     bilanGroupeACompleter: 'Bilan de groupe à compléter', bilansGroupe: 'Bilans du groupe', bilansGroupeAide: 'Un bilan par grimpeur ; chacun reste « à compléter » tant qu\'il n\'est pas fait.', bilanFait: 'fait ✓', aCompleter: 'à compléter',
@@ -89,7 +107,7 @@ export const T = {
     seancesAEnvoyer: (/** @type {number} */ n, /** @type {string} */ p) => `${n} séance${n > 1 ? 's' : ''} pas encore envoyée${n > 1 ? 's' : ''} à ${p}`,
     monCarnet: 'Mon carnet', carnetDe: (/** @type {string} */ p) => `Carnet de ${p}`, changer: 'Changer ▾', choisirCarnet: 'Quel carnet ?',
     bandeauMoi: 'tes propres séances', sansApp: "sans l'app : tu tiens son carnet", rienRecu: 'relié · rien reçu encore',
-    partage: (/** @type {{douleurs: boolean, notes: boolean}} */ s) => s.douleurs || s.notes ? `partage : ${[s.douleurs && 'douleurs', s.notes && 'notes'].filter(Boolean).join(' et ')}` : 'ne partage pas sa santé',
+    partage: (/** @type {{douleurs: boolean, notes: boolean, mesures?: boolean}} */ s) => s.douleurs || s.notes || s.mesures ? `partage : ${[s.douleurs && 'douleurs', s.mesures && 'mesures', s.notes && 'notes'].filter(Boolean).join(', ')}` : 'ne partage pas sa santé',
     appuiLongIlPart: 'Appui long sur une initiale : « Il part » (termine sa séance).', mesGrimpeurs: 'Mes grimpeurs', aucunGrimpeur: 'Aucun grimpeur pour l\'instant.', aucunGrimpeurAide: "Crée le carnet d'un grimpeur, ou relie le téléphone d'un grimpeur qui a l'app.",
     relie: 'relié', sansAppCourt: "sans l'app", relieDepuis: (/** @type {string} */ r) => `relié · ${r}`, recuLe: (/** @type {string} */ d) => `reçu le ${d}`, rienRecuCourt: 'rien reçu', mineur: 'Mineur',
     plusGrimpeur: '+ Grimpeur', relierGrimpeur: 'Relier un grimpeur', relierCoach: 'Relier mon coach', recevoir: 'Recevoir un fichier',
@@ -97,7 +115,15 @@ export const T = {
     nouveauGrimpeur: 'Nouveau grimpeur', prenom: 'Prénom', prenomManque: 'Donne un prénom.', creer: 'Créer le carnet', cree: (/** @type {string} */ p) => `Carnet de ${p} créé.`,
     nouveauAide: "S'il a l'app plus tard, relie son téléphone depuis sa fiche : son carnet lui sera envoyé.",
     estMineur: 'Mineur (moins de 18 ans)', estMineurAide: "il faut l'accord d'un parent (en Belgique, obligatoire sous 13 ans)", parent: 'Parent qui a donné son accord', accordLe: "Date de l'accord", accordManque: "Note le parent et la date de son accord.",
-    ouvrirCarnet: 'Ouvrir son carnet', etat: 'État', dernierRecu: 'Dernier reçu', dernierEnvoi: 'Dernier envoi', santeTitre: 'Santé',
+    resumeGroupe: (/** @type {string} */ d, /** @type {number} */ ok, /** @type {number} */ n) => n ? `${d} · ${ok}/${n} réussis` : `${d} · aucun passage`,
+    aucuneSeance: 'pas encore de séance', jalonCarte: (/** @type {string} */ j) => `jalon : ${j}`, douleurCarte: (/** @type {string} */ z, /** @type {number} */ i) => `douleur ${z.toLowerCase()} ${i}/10`,
+    aujourdhuiGrimpeurs: "Aujourd'hui", rienAujourdhui: 'Rien de prévu ni à régler aujourd\'hui.', grimpeAujourdhui: (/** @type {string} */ p, /** @type {string} */ t) => `${p} grimpe aujourd'hui · ${t}`,
+    bilanAFaire: (/** @type {string} */ p) => `Bilan de groupe à compléter · ${p}`, envoiAttente: (/** @type {string} */ p) => `Programme modifié · à envoyer à ${p}`,
+    ouvrirCarnet: 'Ouvrir son carnet', ouvrirPage: 'ouvrir sa page', ouvrir: 'Ouvrir',
+    titreDe: (/** @type {string} */ t, /** @type {string} */ p) => `${t} de ${p}`, retourPage: (/** @type {string} */ p) => `Retour à la page de ${p}`,
+    prevuesAVenir: (/** @type {number} */ n) => n > 1 ? `${n} séances prévues à venir` : '1 séance prévue à venir', rienDePrevu: 'Rien de prévu',
+    seancesSemaine: (/** @type {number} */ n) => n === 0 ? 'Aucune séance cette semaine' : n > 1 ? `${n} séances cette semaine` : '1 séance cette semaine',
+    sansAppTitre: (/** @type {string} */ p) => `${p} n'a pas l'app`, sansAppTiens: 'Tu tiens son carnet : tu peux tout y noter, comme pour toi.', etat: 'État', dernierRecu: 'Dernier reçu', dernierEnvoi: 'Dernier envoi', santeTitre: 'Santé',
     accordDe: (/** @type {string} */ n, /** @type {string} */ d) => `accord de ${n} le ${new Date(d).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })}`,
     envoyerA: (/** @type {string} */ p) => `Envoyer à ${p}`, relierExistant: "Relier (s'il a maintenant l'app)",
     envoyerAide: "Un envoi est un fichier chiffré que seul ce téléphone peut lire ; tu l'envoies par AirDrop, Messages ou Fichiers.",
@@ -121,7 +147,7 @@ export const T = {
     finRecue: (/** @type {string} */ p) => `${p} arrête le suivi`, finRecueAide: (/** @type {string} */ p) => `${p} demande que son carnet quitte ton téléphone.`, garderPourLInstant: 'Plus tard',
     coachAFini: (/** @type {string} */ p) => `${p} a arrêté le suivi.`,
     monCoach: 'Mon coach', aucunCoach: 'Aucun coach relié.', aucunCoachAide: "Si un coach te suit, reliez vos deux téléphones : tu lui enverras tes séances, il t'enverra tes programmes.",
-    partagerDouleurs: 'Partager mes douleurs', partagerDouleursAide: 'éteint par défaut', partagerNotes: 'Partager mes notes', partagerNotesAide: "« ce que j'ai appris » ; éteint par défaut",
+    partagerDouleurs: 'Partager mes douleurs', partagerDouleursAide: 'éteint par défaut', mesures: 'Mesures', partagerMesures: 'Partager mes mesures', partagerMesuresAide: 'planche, tractions… ; éteint par défaut', partagerNotes: 'Partager mes notes', partagerNotesAide: "« ce que j'ai appris » ; éteint par défaut",
     santeHonnete: "Ce que tu as déjà envoyé reste chez ton coach, même si tu éteins ensuite.",
     arreter: 'Arrêter le suivi', arreterAide: (/** @type {string} */ p) => `Tu n'enverras plus rien à ${p}. Tu peux lui envoyer un fichier « fin de suivi » qui retire ton carnet de son téléphone, s'il l'ouvre.`,
     arreterAvecFichier: 'Préparer le fichier de fin', arreterSansFichier: 'Arrêter sans fichier', suiviArrete: 'Suivi arrêté.',
@@ -173,7 +199,7 @@ export const T = {
     moisPrec: 'Mois précédent', moisSuiv: 'Mois suivant', jourVide: 'Rien ce jour-là.',
     pourCommencerTitre: 'Pour commencer', masquer: 'Masquer', ajouterSalle: 'Ajouter ma salle', fixerObjectif: 'Fixer un objectif', puisPremiere: 'Puis ▶ pour ta première séance.',
     // séance prévue
-    prevue: 'Séance prévue', consigne: 'Consigne', etapes: 'Étapes', filRouge: 'Fil rouge', modifier: 'Modifier', deplacer: 'Déplacer à un autre jour', deplacerAide: 'seule cette séance bouge',
+    prevue: 'Séance prévue', consigne: 'Consigne', etapes: 'Étapes', filRouge: 'Fil rouge', modifier: 'Modifier', copier: 'Copier vers une autre date', copierAide: 'la même séance, un autre jour', copierBtn: 'Copier', copiee: 'Séance copiée.', marquerSautee: 'Marquer sautée', plusSautee: 'Ne plus la marquer sautée', raisonAide: 'Pourquoi ? (facultatif)', raisons: ['Malade ou blessé', 'Pas de partenaire', 'Pas le temps', 'Trop fatigué', 'Salle fermée'], sansRaison: 'Sans raison', sauteeOk: 'Séance marquée sautée.', sauteeCar: (/** @type {string} */ r) => r ? `sautée : ${r.toLowerCase()}` : 'sautée', dureeHabituelle: (/** @type {string} */ d) => `durée habituelle ≈ ${d}`, finEstimee: (/** @type {string} */ h) => `fin vers ${h}`, deplacer: 'Déplacer à un autre jour', deplacerAide: 'seule cette séance bouge',
     deplacee: 'Séance déplacée.', supprimer: 'Supprimer', sansEtape: 'Pas d\'étape.',
     // fiche du bloc
     objectifBloc: 'Objectif du bloc', phases: 'Phases', jours: 'Jours', semaineType: 'semaine type', seancesTitre: 'Séances',
@@ -208,6 +234,7 @@ export const T = {
     bilanEtapes: (/** @type {number} */ f, /** @type {number} */ n) => `Plan : ${f} étape${f > 1 ? 's' : ''} sur ${n}`, sauteesFin: (/** @type {number} */ n) => `${n} non faite${n > 1 ? 's' : ''}`
   },
   biblio: {
+    raccourcis: 'Raccourcis', favoris: '★ Favoris', cetteSemaine: (/** @type {number} */ n) => `Cette semaine${n ? ' · ' + n : ''}`, favoriOui: '★ Favori', favoriNon: '☆ Favori', voirAussi: 'Voir aussi',
     titre: 'Bibliothèque d\'exercices', court: 'Bibliothèque', chercher: 'Chercher un exercice', toutes: 'Toutes', aucun: 'Aucun exercice ne correspond.',
     nb: (/** @type {number} */ n) => `${n} exercice${n > 1 ? 's' : ''}`,
     etats: { decouvrir: 'À découvrir', essaye: 'Essayé', reussi: 'Réussi', maitrise: 'Maîtrisé' },
@@ -221,6 +248,7 @@ export const T = {
     note: 'Noté : fait aujourd\'hui.', monEtat: 'Où j\'en suis', voirFiche: 'Fiche', etatAide: 'Réussi et Maîtrisé : c\'est toi qui choisis, d\'après « Réussi quand ».'
   },
   cycle: {
+    conseil: 'Conseil :', relatif: 'Feux verts relatifs au niveau', relatifAide: 'pour un autre grimpeur, les feux verts suivent son niveau (« son niveau + 1 cran »…)', planB: 'Plan B sans partenaire',
     modifie: 'Bloc modifié : les séances à venir sont refaites, celles déjà faites ne changent pas.',
     pinceau: 'Choisir une phase, puis toucher les semaines',
     placeBloc: 'Où placer ce bloc', aLaSuite: 'À la suite', remplacer: (/** @type {string} */ t) => `Remplacer ${t}`,
@@ -248,7 +276,7 @@ export const T = {
     modifierObjectif: 'Modifier l\'objectif', supprimerObjectif: 'Supprimer l\'objectif', decaler: 'Décaler', nouvelleDate: 'Nouvelle date',
     decalerSuivants: 'Décaler aussi les jalons suivants', atteintLe: (/** @type {string} */ d) => `atteint le ${d}`, dansMois: (/** @type {number} */ m) => m <= 0 ? 'ce mois-ci' : `dans ${m} mois`,
     fixerSuivant: 'Fixer le suivant ›', enRetard: 'en retard', precedents: (/** @type {number} */ n) => `Objectifs précédents (${n})`,
-    titre: 'Grand objectif', fixer: 'Fixer un grand objectif', fixerAide: 'Un but à long terme, découpé en jalons : l\'app suit tes passages et coche ce qui est atteint.',
+    titre: 'Mon objectif', fixer: 'Fixer un objectif', fixerAide: 'Un but à long terme, découpé en jalons : l\'app suit tes passages et coche ce qui est atteint.',
     jours: (/** @type {number} */ n) => n === 0 ? 'échéance passée' : `${n} jour${n > 1 ? 's' : ''}`, dIci: (/** @type {string} */ d) => `d'ici le ${d}`,
     jalon: 'Jalon', jalonN: (/** @type {number} */ i, /** @type {number} */ n) => `Jalon ${i} sur ${n}`, jalons: 'Jalons', atteint: 'atteint', enCours: 'en cours', avenir: 'à venir',
     tousAtteints: 'Tous les jalons sont atteints.', jalonAtteint: (/** @type {string} */ t) => `Jalon atteint : ${t}`,
@@ -270,7 +298,11 @@ export const T = {
     charge: 'Charge', chargeDroite: 'durée × effort', chargeMoyenne: (/** @type {number} */ c, /** @type {number} */ m) => `cette semaine ${c} · moyenne des 4 d'avant ${m}`,
     sansEffort: (/** @type {number} */ n) => `${n} séance${n > 1 ? 's' : ''} sans effort noté`,
     enCeMoment: 'En ce moment', quatorze: '14 jours', parZone: 'Par zone', foisMax: 'nombre · max', auFil: 'Au fil des semaines', fondCharge: 'ligne : intensité la plus forte · fond gris : charge de la semaine',
-    santeLongue: 'Santé · reste sur ce téléphone, partagée avec ton coach seulement si tu l\'acceptes',
+    records: 'Records du mois', record: { cote: (/** @type {string} */ d) => `Nouvelle meilleure cote en ${d}`, devers: (/** @type {string} */ d) => `Premier dévers réussi en ${d}`, niveau: (/** @type {string} */ d) => `Niveau ${d} qui monte` },
+    appris: "Ce que j'ai appris", apprisAide: 'tes bilans du mois', exercicesMois: 'Exercices du mois', nFois: (/** @type {number} */ n) => `${n} fois`,
+    anneeGlissante: '12 derniers mois', comparesA: 'comparés aux 12 d\'avant', parTrimestre: 'Inclinaison par trimestre', quatreTrimestres: '4 derniers trimestres', trimAide: 'réussite en passages (✓ sur tous les essais)', trimestre: (/** @type {string} */ d) => `trimestre de ${d}`,
+    prochaineDure: 'Prochaine séance dure', prochaineDureAide: (/** @type {string} */ j) => `${j} : dors bien la veille, échauffe-toi longtemps, et garde de la marge s'il reste une douleur.`,
+    douleursParMois: 'Douleurs par mois', aucuneDouze: 'Aucune douleur notée sur 12 mois.', douzeMois: '12 derniers mois', santeLongue: 'Santé · reste sur ce téléphone, partagée avec ton coach seulement si tu l\'acceptes',
     compareA: (/** @type {string} */ m) => `Comparé à ${m}`, memePeriode: 'même période', reussisCourt: 'Réussis', voirCalendrier: 'Voir le calendrier',
     voirMoisCalendrier: 'Voir ce mois dans le calendrier', toucheMois: 'Touche un mois pour le comparer au précédent et voir ses séances.', coteMax: 'Cote max', seancesDuMois: (/** @type {string} */ m) => `Les séances de ${m}`, aucuneSeanceMois: 'Aucune séance ce mois-là.',
     calendrierAnnee: 'Calendrier de l\'année', nJours: (/** @type {number} */ n) => `${n} jour${n > 1 ? 's' : ''}`, parMoisCourt: 'Par mois',
@@ -317,6 +349,76 @@ export const T = {
     jours: ['L', 'M', 'M', 'J', 'V', 'S', 'D'],
     encoreMal: (/** @type {string} */ z) => `${z} : encore mal ?`, hier: (/** @type {number} */ i) => `hier : ${i}`, passee: 'Passée'
   },
+  aide: {
+    titre: 'Aide', tuile: 'Aide', tuileSous: 'mode d\'emploi, lexique', lexique: 'Lexique de la grimpe', lexiqueAide: 'les mots expliqués simplement',
+    commentCalcule: 'Comment c\'est calculé', derniereErreur: 'Dernière erreur', derniereErreurAide: 'à m\'envoyer quand tu testes', aucuneErreur: 'Aucune erreur notée. Tant mieux !',
+    copier: 'Copier', copiee: 'Copiée : colle-la dans ton message.', pasCopiee: 'Impossible de copier ici.', effacer: 'Effacer',
+    calculs: {
+      niveau: { titre: 'Ton niveau', texte: ['Ton niveau est la cote consolidée : la cote la plus dure à laquelle tu as réussi au moins 3 blocs (ou voies) différents ces 4 dernières semaines.', 'Les cotes des salles sont traduites dans l\'échelle commune (Fontainebleau pour le bloc, française pour la voie), grâce à l\'échelle de chaque salle.', 'Un « sec » ne compte pas comme une réussite.'] },
+      charge: { titre: 'La charge', texte: ['Charge d\'une séance = sa durée en minutes × l\'effort noté dans le bilan (1 à 10).', 'Une séance sans effort noté ne compte pas dans la charge.', 'Le repère est la moyenne des 4 semaines d\'avant : une semaine bien au-dessus mérite plus de récupération.'] },
+      feux: { titre: 'Les feux verts', texte: ['Un feu vert est un critère : « n blocs différents réussis à telle cote ou plus dure », sur les 4 dernières semaines, avec une inclinaison si elle est précisée.', 'Quand tous les feux sont verts, l\'app propose de construire le bloc suivant. Ce n\'est jamais obligatoire.'] }
+    },
+    sujets: /** @type {Array<[string, string[]]>} */ ([
+      ['Noter une séance', ['Touche ▶ pour commencer : l\'app propose la séance prévue du jour, sinon une séance libre.', 'Touche une tuile puis ✓ (réussi), sec (arrivé en haut avec du repos sur la corde) ou ✗. Après un ✓, une rangée de 5 s propose « Facile · Correct · Arraché » (et « À vue » au premier essai) : c\'est facultatif.', 'Repos : un toucher lance le repos de l\'activité ; un appui long pour une autre durée.', 'Le bilan se complète quand tu veux : « Plus tard » le garde dans les rappels.']],
+      ['Passages hors séance', ['« + Passage » (fiche d\'un bloc, ou ⋯ de Programme) note un essai fait sans séance : grimpe libre, extérieur, oubli. Il rejoint la séance de ce jour-là s\'il y en a une.', '« En gros », dans le bilan, compte par cote ce que tu n\'as pas noté un par un.']],
+      ['Programme et blocs', ['Un bloc d\'entraînement dure quelques semaines, avec des phases (base, construction, réalisation, décharge).', '« Construire un bloc » propose les séances d\'après tes jours habituels ; tout se modifie ensuite.', 'Une séance prévue se déplace, se copie ou se marque sautée depuis son ⋯.']],
+      ['Évolution', ['Niveau, semaines, corps et historique sont calculés à partir de ce que tu notes : rien à remplir de plus.', 'Les mesures (planche, tractions…) se notent dans Corps, quand tu veux.']],
+      ['Coach et grimpeurs', ['Un coach relie le téléphone d\'un grimpeur en comparant 4 mots. Les envois sont chiffrés et signés.', 'Le coach ouvre le carnet d\'un grimpeur depuis sa page (Mes grimpeurs). La barre du bas ramène toujours à son propre carnet.', 'Douleurs, mesures et notes ne partent que si le grimpeur l\'accepte, dans Mon coach.']],
+      ['Sauvegarde et sécurité', ['Tout reste sur ce téléphone, chiffré. Pas de serveur, pas de compte.', 'Sauvegarde chaque semaine (Outils › Sauvegarde) et garde ta clé de secours (12 mots) : sans elles, rien ne peut être récupéré.', 'Mes données › Exporter en clair donne un tableau lisible dans Excel (non chiffré).']]
+    ]),
+    mots: /** @type {Array<[string, string]>} */ ([
+      ['À vue', 'Réussir une voie ou un bloc du premier coup, sans l\'avoir vu grimper ni avoir eu d\'informations.'],
+      ['Flash', 'Réussir du premier coup, mais avec des informations (on l\'a vu faire, on a eu des conseils).'],
+      ['Après travail', 'Réussir après plusieurs essais.'],
+      ['Sec', 'Arriver en haut d\'une voie en se reposant sur la corde : ce n\'est pas une réussite.'],
+      ['Cote', 'La difficulté d\'un bloc ou d\'une voie (ex. 6A en bloc, 6a en voie).'],
+      ['Cote consolidée', 'La cote où tu réussis régulièrement : plusieurs blocs différents en quelques semaines.'],
+      ['Dalle', 'Mur moins raide que la verticale : l\'équilibre et les pieds comptent plus que les bras.'],
+      ['Dévers', 'Mur plus raide que la verticale : il faut du gainage et garder les pieds.'],
+      ['Toit', 'Partie presque horizontale, au-dessus de soi.'],
+      ['Réglette', 'Petite prise plate et étroite où l\'on tient du bout des doigts.'],
+      ['Plat', 'Prise arrondie, sans bord net : on la tient à main ouverte, en frottement.'],
+      ['Pince', 'Prise qu\'on serre entre le pouce et les doigts.'],
+      ['Bac', 'Grosse prise facile à tenir.'],
+      ['Talon-pointe', 'Crocheter une prise avec le talon ou la pointe du pied pour rester collé au mur.'],
+      ['Carre', 'Bord du chausson posé sur la prise (carre intérieure ou extérieure).'],
+      ['Lolotte', 'Genou tourné vers l\'intérieur et vers le bas, pour rapprocher la hanche du mur.'],
+      ['Jeté', 'Mouvement dynamique où l\'on quitte toutes les prises un instant.'],
+      ['Gainage', 'Tenir le corps solide entre les mains et les pieds, surtout en dévers.'],
+      ['Moulinette', 'La corde passe en haut de la voie : une chute est très courte.'],
+      ['En tête', 'On monte la corde avec soi et on la clippe dans les dégaines au fur et à mesure.'],
+      ['Dégaine', 'Deux mousquetons reliés, pour passer la corde dans les points d\'assurage.'],
+      ['Décharge', 'Semaine légère pour récupérer et assimiler le travail.'],
+      ['Feu vert', 'Critère qui dit qu\'on peut passer à l\'étape suivante.'],
+      ['Fil rouge', 'Un thème travaillé tout au long d\'un bloc d\'entraînement.'],
+      ['Jalon', 'Une étape vers le grand objectif.']
+    ])
+  },
+  mesures: {
+    titre: 'Mesures', modifier: 'Modifier les mesures', plus: '+ Mesures', plusMesure: '+ Mesure', quand: 'Quand', note: 'Note (facultative)',
+    aide: "Quelques tests simples, reposé, toujours de la même façon. Rien n'est obligatoire : remplis ce que tu as fait.",
+    derniere: (/** @type {string} */ v, /** @type {string} */ d) => `la dernière fois : ${v} (${d})`,
+    nouvelle: 'Nouvelle mesure', nom: 'Nom', nomExemple: 'Poids, suspension 20 mm…', unite: 'Unité (facultative)', sens: 'Le progrès, c\'est', plusHaut: 'plus haut', plusBas: 'plus bas', nomManque: 'Donne un nom à la mesure.', creer: 'Créer la mesure',
+    lesquelles: 'Mesures montrées', lesquellesAide: 'Masque celles que tu ne fais pas ; leurs valeurs restent gardées.', aMoi: 'à moi',
+    rappel: 'Rappel « Mesures de la semaine »', chaqueSemaine: 'Chaque semaine', jamais: 'Jamais',
+    supprimer: 'Supprimer ces mesures', supprimee: 'Mesures supprimées.', notees: 'Mesures notées.',
+    sante: 'Données de santé : elles restent sur ce téléphone, partagées avec ton coach seulement si tu l\'acceptes.',
+    carte: 'Mesures', aucune: 'Pas encore de mesures.', derniereFois: (/** @type {string} */ d) => `dernière fois le ${d}`, rappelLigne: 'Mesures de la semaine', tendances: { mieux: '↗ mieux', moins: '↘ moins bien', egal: '= pareil' }
+  },
+  motCoach: {
+    titre: 'Mot du coach', de: (/** @type {string} */ p) => `Mot de ${p}`, ton: 'ton coach', plus: 'Mot du coach', modifier: 'Modifier le mot du coach',
+    aide: 'Il part avec ton prochain envoi ; ton grimpeur le voit en tête de cette séance.', exemple: 'Concentre-toi sur les pieds…', ecrit: 'Mot enregistré : il partira avec le prochain envoi.', retire: 'Mot retiré.'
+  },
+  enGros: {
+    titre: 'En gros', aide: 'ce que tu n\'as pas noté', resume: (/** @type {number} */ n) => `${n} passage${n > 1 ? 's' : ''}`,
+    explication: 'Par cote, combien de réussis et combien d\'essayés en tout. Comptés comme des passages sans bloc précis.',
+    reussis: 'Réussis', essayes: 'Essayés'
+  },
+  passage: {
+    titre: '+ Passage', plus: '+ Passage', plusAide: 'grimpe libre, extérieur, oubli', quand: 'Quand', sansBloc: 'Sans bloc précis', sansSalle: 'Sans salle (extérieur…)', sansSalleAide: 'une cote seulement',
+    cote: 'Cote', suivant: 'Suivant', ajouteSeance: 'Passage ajouté à la séance de ce jour-là.', ajouteSeul: 'Passage noté.',
+    aide: "Il rejoint la séance de ce jour-là s'il y en a une, sinon il reste seul."
+  },
   journal: {
     seance: 'Séance', enBref: 'En bref', coteMax: 'cote max réussie', aucunPassage: 'Aucun passage noté.', aucuneDouleur: 'Aucune douleur',
     modifierSeance: 'Modifier heures, salle, effort', modifierSeanceAide: 'dans le bilan',
@@ -336,6 +438,7 @@ export const T = {
     passageSupprime: 'Passage supprimé.', options: 'Séance', supprimerSeance: 'Supprimer la séance', supprimerSeanceAide: 'La séance et ses passages disparaissent du journal.', supprimerOui: 'Oui, supprimer', seanceSupprimee: 'Séance supprimée.'
   },
   salles: {
+    aEssayer: '★ À essayer', aEssayerAide: 'en tête de la grille à ta prochaine séance', creerEtAutre: 'Créer et en ajouter un autre', blocCree: 'Bloc créé : le suivant reprend ses réglages.',
     salleRetiree: 'Salle retirée.', historiqueGardeCourt: 'l\'historique des essais est gardé', couleurCarte: 'Couleur de la carte', archiver: 'Archiver la salle', desarchiver: 'Ressortir la salle', archivee: 'Salle archivée.', desarchivee: 'Salle ressortie.',
     demonterSecteur: 'Démonter tous les blocs de ce secteur', demonterSecteurAide: 'Ils passent dans « Blocs démontés » ; l\'historique de tes essais est gardé.', demonterSecteurOui: 'Oui, démonter le secteur',
     secteurDemonte: 'Secteur démonté.', optionsSecteur: 'Options du secteur', reussisCourt: 'Réussis', essayesCourt: 'Essayés', jamaisCourt: 'Jamais tentés',
@@ -344,7 +447,7 @@ export const T = {
     enBrefLegende: 'plein : réussis · rayé : projets · clair : jamais essayés',
     titre: 'Salles', vide: 'Aucune salle pour l\'instant.', aide: 'Ajoute ta salle pour noter tes blocs et tes voies.',
     ajouter: '+ Ajouter une salle', recevoir: 'Recevoir une salle',
-    partageAide: 'Une salle se partage en fichier non chiffré : elle ne contient que les blocs et l\'échelle, jamais tes passages.',
+    partageAide: 'Une salle se partage en fichier non chiffré : elle ne contient que les blocs et l\'échelle, jamais tes passages. Pour en recevoir une : Outils › Ouvrir un fichier.',
     nbBlocs: (/** @type {number} */ n) => n === 0 ? 'aucun bloc' : `${n} bloc${n > 1 ? 's' : ''}`,
     recue: (/** @type {string} */ n) => `Salle reçue : ${n}`,
     fichierRefuse: 'Ce fichier n\'est pas une salle GrimpRed.',
@@ -383,11 +486,15 @@ export const T = {
     pourAujourdhui: 'Pour aujourd\'hui',
     quitter: 'Revenir aux séances (la séance continue)',
     pause: 'Pause', reprendre: 'Reprendre', enPause: 'en pause',
-    reposBtn: 'Repos', repos: 'Durée du repos', minutes: (/** @type {number} */ m) => `${m} min`, reposReste: (/** @type {string} */ t) => `repos ${t}`,
+    nbPassages: (/** @type {number} */ n, /** @type {number} */ ok) => n === 0 ? '0 passage' : `${n} passage${n > 1 ? 's' : ''}${ok ? ` · ${ok} ✓` : ''}`,
+    reposBtn: 'Repos', repos: 'Durée du repos', reposArreter: 'Arrêter le repos', reposLancer: (/** @type {number} */ m) => `Lancer ${m} min de repos (appui long : autre durée)`, minutes: (/** @type {number} */ m) => `${m} min`, reposReste: (/** @type {string} */ t) => `repos ${t}`,
     fil: 'Derniers passages', annulerDernier: 'Annuler le dernier passage',
     noter: 'Noter', reussi: 'Réussi', sec: 'Sec', echoue: 'Échoué', plusTitre: 'Plus', nbRepos: 'Nombre de repos (sec)',
     jamaisTente: (/** @type {string} */ a) => a === 'voie' ? 'jamais tentée' : 'jamais tenté', dejaEchecs: (/** @type {number} */ n) => `déjà ${n} ✗`,
     sansBloc: (/** @type {string} */ c) => `Cote ${c} · sans bloc`, coteSeule: 'passage sans bloc précis', coteSansBloc: 'Cote sans bloc précis', plusCote: '+ cote sans bloc',
+    filtres: 'Filtrer les blocs', filtreMaCote: (/** @type {string} */ n) => `Ma cote (${n})`, filtreProjets: 'Projets ★', filtreJamais: 'Jamais tentés', filtreRetenter: 'À retenter', filtreVide: 'Aucun bloc pour ce filtre.',
+    donnerA: 'Donner ce passage à…', donne: (/** @type {string} */ p) => `Passage donné à ${p}.`,
+    aVue: 'À vue', styles: { 'a-vue': 'à vue', flash: 'flash', travail: 'après travail' }, styleReussite: (/** @type {string} */ st, /** @type {number} */ n, /** @type {string} */ d) => st === 'travail' ? `réussi le ${d}, au ${n}e essai` : `réussi le ${d}, ${st === 'a-vue' ? 'à vue' : 'flash'}`,
     commentCetait: 'Comment c\'était ?', facultatif: 'facultatif', ressenti: 'Ressenti', ressentis: { facile: 'Facile', correct: 'Correct', arrache: 'Arraché' },
     douleur: 'Douleur', fin: 'Fin de séance',
     passageTitre: 'Ce passage', assuragePassage: 'Assurage de ce passage', rienAPreciser: 'Note d\'abord un passage.',
@@ -404,6 +511,7 @@ export const T = {
     douleurManque: 'Choisis où et combien.', noterDouleur: 'Noter la douleur', douleurRetiree: 'Douleur retirée.', douleurPrive: 'reste sur ton téléphone · une note se complète après'
   },
   bilan: {
+    premieres: 'Premières réussites',
     titre: (/** @type {string} */ d) => `Bilan · ${d}`, titreCourt: 'Bilan', reprendre: 'Reprendre la séance', reussisEssayes: 'réussis / essayés', meilleureCourt: 'meilleure', plan: 'plan',
     commentCetait: 'Comment c\'était', aucuneDouleur: 'Aucune douleur', duree: 'durée', passages: (/** @type {number} */ ok, /** @type {number} */ e) => `passages · ${ok} ✓ · ${e} ✗`, meilleure: 'meilleure ✓, échelle commune',
     heures: 'Corriger les heures', debut: 'Début', finH: 'Fin',
@@ -470,6 +578,8 @@ export const T = {
     mesSalles: 'Mes salles', gererSalles: 'Gérer les salles', ajouterSalle: 'Ajouter une salle', gererSallesAide: 'ajouter, recevoir ou partager une salle',
     salleDefautAide: "proposée tant que tu n'as pas fait de séance ; ensuite, c'est la dernière salle de l'activité",
     changerCode: 'Changer le code', activerFaceId: 'Activer Face ID', activerFaceIdAide: 'ton code actuel sera demandé', retirerFaceId: 'Retirer Face ID',
+    seance: 'Pendant une séance', ecranAllume: 'Écran allumé', ecranAllumeAide: 'le téléphone ne se verrouille pas pendant une séance',
+    reposBloc: 'Repos en bloc', reposVoie: 'Repos en voie', reposAide: 'un toucher sur Repos ; appui long pour une autre durée', sonRepos: 'Son à la fin du repos',
     securite: 'Ouverture et sécurité', ouvrirAvec: 'Ouvrir avec', reverrouiller: 'Reverrouiller après', reverrouillerAide: 'jamais pendant une séance', minutes: (/** @type {number} */ n) => `${n} min`,
     modes: { faceid: 'Face ID + code', code: 'Code seul', sans: 'Sans code' },
     donnees: 'Effacer', donneesAide: 'Tout reste sur ce téléphone, chiffré. Sans sauvegarde ni clé de secours, rien ne peut être récupéré.',

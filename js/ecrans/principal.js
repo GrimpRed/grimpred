@@ -12,9 +12,10 @@ import { ongletOutils } from './outils.js';
 import { ICO } from './tuiles.js';
 import { demarrerSeance, ecranSeance } from './seance.js';
 import { ecranBilan } from './bilan.js';
-import { seanceEnCours } from '../session.js';
-import { quandOuvrirCarnet } from './coach.js';
+import { seanceEnCours, monCarnet, proprietaire } from '../session.js';
+import { quandOuvrirCarnet, carnetVu, quitterCarnet } from './coach.js';
 import { duree, hm } from '../noyau/calculs.js';
+import { garderEveille } from '../adaptateurs/eveil.js';
 
 /** @typedef {'profil'|'evolution'|'programme'|'outils'} Onglet */
 
@@ -31,7 +32,11 @@ export function afficherPrincipal(racine, onglet = 'programme', actions) {
   const effacer = actions?.effacer ?? (async () => {});
   const nav = { retour: () => aller('programme'), bilan: (/** @type {string} */ id) => ecranBilan(racine, id, () => aller('programme')) };
   const ouvrirSeance = (/** @type {string} */ id) => ecranSeance(racine, id, nav);
-  quandOuvrirCarnet(() => aller(onglet));
+  // 0.6.6 (Q142, Q143) : le carnet d'un grimpeur ne s'ouvre que par sa page, sur Programme ou
+  // Évolution ; partout ailleurs, et après une séance de groupe, on revient à son propre carnet.
+  quandOuvrirCarnet(o => aller(o));
+  if (monCarnet() !== proprietaire() && (!carnetVu() || (onglet !== 'programme' && onglet !== 'evolution'))) quitterCarnet();
+  const vu = carnetVu();
   if (onglet !== 'programme') replierAujourdhui();
 
   /** @type {Record<Onglet, () => HTMLElement[]>} */
@@ -43,10 +48,11 @@ export function afficherPrincipal(racine, onglet = 'programme', actions) {
   };
 
   /** @param {Onglet} o @param {string} lib @param {string} ico */
-  const bouton = (o, lib, ico) => h('button', { 'aria-current': o === onglet ? 'page' : undefined, 'data-onglet': o, on: { click: () => aller(o) } },
+  const bouton = (o, lib, ico) => h('button', { 'aria-current': (vu ? o === 'profil' : o === onglet) ? 'page' : undefined, 'data-onglet': o, on: { click: () => { quitterCarnet(); aller(o); } } },
     h('span.pastille', picto(ico, { taille: 22 })), lib);
 
   const enCours = seanceEnCours();
+  if (!enCours) garderEveille(false);   // Q148 : l'écran allumé, seulement pendant une séance
   clearInterval(minuterie);
   const chrono = enCours ? h('span.chrono-mini', hm(duree(enCours))) : null;
   if (enCours && chrono) minuterie = window.setInterval(() => {
@@ -56,7 +62,7 @@ export function afficherPrincipal(racine, onglet = 'programme', actions) {
   const centre = h('button.bouton-grimper', {
     'aria-label': enCours ? T.onglets.reprendre(hm(duree(enCours))) : T.onglets.commencer,
     class: enCours ? 'en-cours' : '',
-    on: { click: () => enCours ? ouvrirSeance(enCours.id) : demarrerSeance(s => ouvrirSeance(s.id)) }
+    on: { click: () => { if (enCours) { ouvrirSeance(enCours.id); return; } quitterCarnet(); demarrerSeance(s => ouvrirSeance(s.id)); } }
   }, enCours ? chrono : picto(PICTOS.lancer, { taille: 28, plein: true, trait: 1.5 }));
 
   afficher(racine, h('section.ecran', { 'data-onglet': onglet }, ...vues[onglet](),

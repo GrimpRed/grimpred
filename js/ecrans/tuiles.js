@@ -5,6 +5,7 @@ import { h, picto } from './dom.js';
 
 /** Pictogrammes des pages de la 0.6.2 (dessinés, comme ceux de dom.js). */
 export const ICO = {
+  aide: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17v.5',
   profil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
   cible: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   jours: 'M4 5h16v15H4zM4 10h16M8 14h2M12 14h2M16 14h2',

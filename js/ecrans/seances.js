@@ -11,14 +11,18 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, seanceEnCours, proprietaire, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { duree, hm, lundi, JOUR } from '../noyau/calculs.js';
-import { statut, etapesDe, duJour, avancementCritere, etatJalons } from '../noyau/plan.js';
+import { statut, etapesDe, duJour, avancementCritere, etatJalons, dureeHabituelle } from '../noyau/plan.js';
 import { etatCycle, NOMS_PHASE, fichesCitees } from '../noyau/assistant.js';
 import { seancePassee, nouvelleSeancePassee } from './journal.js';
+import { nouveauPassage } from './passage.js';
+import { ecranMesures, rappelMesuresDu } from './mesures.js';
+import { carteMot, motDe, ecrireMot, peutEcrire } from './motcoach.js';
+import { infoCalcul } from './aide.js';
 import { prevues, editeurPrevue } from './programme.js';
 import { cycles, prevuesDuCycle, assistant, enregistrerModele } from './assistant.js';
 import { ecranFiche } from './bibliotheque.js';
 import { lignesRappel } from './sauvegarde.js';
-import { enteteCarnet, estCoach, grimpeurs, liens, preparerEnvoi } from './coach.js';
+import { enteteCarnet, estCoach, grimpeurs, liens, preparerEnvoi, carnetVu, carnetSansApp, pageDuCarnet } from './coach.js';
 import { objectifActif, jalonsDe, editeurObjectif } from './objectif.js';
 import { passagesDe, bilansDuGroupe } from './seance.js';
 import { carteT } from './tuiles.js';
@@ -242,8 +246,10 @@ export function ongletProgramme(racine, nav) {
   };
 
   // ---------- en tête ----------
-  const carteAuj = carteAujourdhui(racine, nav, { toutes, faites, ps });
-  const pourCommencer = cartePourCommencer(racine, ici);
+  // Q147 : dans le carnet d'un grimpeur, ni sa carte Aujourd'hui (ses rappels à lui) ni « Pour commencer »
+  const chezUnGrimpeur = !!carnetVu();
+  const carteAuj = chezUnGrimpeur ? null : carteAujourdhui(racine, nav, { toutes, faites, ps });
+  const pourCommencer = chezUnGrimpeur ? null : cartePourCommencer(racine, ici);
   const tete = [enteteCarnet(racine, ici, G.titre, () => menuProgramme(racine, ici))];
   const segment = h('div.segments', { role: 'group', 'aria-label': G.titre },
     h('button', { 'aria-pressed': String(etat.vue === 'semaines'), on: { click: () => { etat.vue = 'semaines'; ici(); } } }, G.semaines),
@@ -347,6 +353,8 @@ function carteAujourdhui(racine, nav, d) {
     aCompleter.length > 0 && h('button.ligne', { on: { click: () => nav.bilan(aCompleter[0].id) } }, h('span.lib', G.bilanA(jourCourt(Number(lire(aCompleter[0], 'debut', 0))))), h('span.val', '›')),
     bc && finBloc >= 0 && finBloc <= 7 && h('button.ligne', { on: { click: () => assistant(racine, ici, ici) } }, h('span.lib', G.finBloc(finBloc)), h('span.val', `${G.construireSuivant} ›`)),
     ...rappelsSuivi(racine, ici),
+    // Q152 : « Mesures de la semaine », seulement si le rappel est allumé
+    rappelMesuresDu() && h('button.ligne', { on: { click: () => ecranMesures(racine, ici) } }, h('span.lib', T.mesures.rappelLigne), h('span.val', '›')),
     ...[...new Set(coffre.liste('seance').filter(s => lire(s, 'groupe', '') && lire(s, 'fin', 0) && !lire(s, 'bilanFait', false)).map(s => String(lire(s, 'groupe', ''))))].slice(0, 1).map(g =>
       h('button.ligne', { on: { click: () => bilansDuGroupe(racine, g, { retour: ici, bilan: nav.bilan }) } }, h('span.lib', T.coach.bilanGroupeACompleter), h('span.val', '›')))
   ].filter(x => x instanceof Node));
@@ -373,12 +381,14 @@ function rappelsSuivi(racine, ici) {
     if (String(lire(l, 'role', '')) === 'grimpeur') {
       // je suis son coach
       const recu = Number(lire(l, 'dernierRecu', 0));
-      if (recu && Date.now() - recu > 14 * JOUR) out.push(h('div.ligne', h('span.lib', T.coach.rienRecuDepuis(prenom, Math.floor((Date.now() - recu) / JOUR))), h('span.val', '')));
       const carnet = String(lire(l, 'carnetAutre', ''));
+      // 0.6.6 : les rappels du coach mènent à la page du grimpeur
+      const page = () => pageDuCarnet(racine, carnet, ici);
+      if (recu && Date.now() - recu > 14 * JOUR) out.push(h('button.ligne', { on: { click: page } }, h('span.lib', T.coach.rienRecuDepuis(prenom, Math.floor((Date.now() - recu) / JOUR))), h('span.val', '›')));
       const modifie = coffre.tous().some(e => e.carnet === carnet && e.type !== 'seance' && e.type !== 'passage' && Object.values(e.champs).some(c => /** @type {any} */ (c).t > dernierEnvoi));
-      if (modifie) out.push(h('button.ligne', { on: { click: () => preparerEnvoi(l, false, ici) } }, h('span.lib', T.coach.programmeModifie(prenom)), h('span.val', `${T.coach.envoyerCourt} ›`)));
+      if (modifie) out.push(h('button.ligne', { on: { click: page } }, h('span.lib', T.coach.programmeModifie(prenom)), h('span.val', `${T.coach.envoyerCourt} ›`)));
       const douleurs = coffre.liste('douleur').filter(x => x.carnet === carnet && Number(lire(x, 'intensite', 0)) >= 7 && Date.now() - Number(lire(x, 'heure', 0)) < 2 * JOUR);
-      if (douleurs.length) out.push(h('div.ligne', h('span.lib', T.coach.douleurForte(prenom, Number(lire(douleurs[0], 'intensite', 0)))), h('span.val', '')));
+      if (douleurs.length) out.push(h('button.ligne', { on: { click: page } }, h('span.lib', T.coach.douleurForte(prenom, Number(lire(douleurs[0], 'intensite', 0)))), h('span.val', '›')));
     } else if (String(lire(l, 'role', '')) === 'coach') {
       const n = coffre.liste('seance').filter(s => s.carnet === proprietaire() && Number(lire(s, 'fin', 0)) > dernierEnvoi).length;
       if (n > 0) out.push(h('button.ligne', { on: { click: () => preparerEnvoi(l, false, ici) } }, h('span.lib', T.coach.seancesAEnvoyer(n, prenom)), h('span.val', `${T.coach.envoyerCourt} ›`)));
@@ -450,7 +460,9 @@ function menuProgramme(racine, ici) {
   panneau(G.titre, fermer => [
     h('span.etiquette', G.ajouter),
     h('div.lignes',
-      h('button.ligne', { on: { click: () => { fermer(); nouvelleSeancePassee(racine, ici); } } }, h('span.lib', T.journal.plusSeancePassee), h('span.val', '›')),
+      // Q144, Q145 : pas de séance notée à la place d'un grimpeur, sauf s'il n'a pas l'app
+      (!carnetVu() || carnetSansApp()) && h('button.ligne', { on: { click: () => { fermer(); nouvelleSeancePassee(racine, ici); } } }, h('span.lib', T.journal.plusSeancePassee), h('span.val', '›')),
+      (!carnetVu() || carnetSansApp()) && h('button.ligne', { on: { click: () => { fermer(); nouveauPassage(ici); } } }, h('span.lib', T.passage.plus, h('span.petit', T.passage.plusAide)), h('span.val', '›')),
       h('button.ligne', { on: { click: () => { fermer(); editeurPrevue(racine, ici, null, id => seancePassee(racine, id, ici)); } } }, h('span.lib', T.plan.plusPrevue), h('span.val', '›'))),
     h('span.etiquette', G.blocs),
     h('div.lignes',
@@ -543,10 +555,10 @@ function vueMois(racine, ici, d) {
   const passe = etat.jour < auj.getTime() + JOUR;
   return [
     h('div.tete-mois',
-      h('button.btn.petit-btn', { 'aria-label': G.moisPrec, on: { click: () => { etat.mois--; etat.jour = 0; ici(); } } }, '‹'),
+      h('button.btn.petit-btn.fleche-nav', { 'aria-label': G.moisPrec, on: { click: () => { etat.mois--; etat.jour = 0; ici(); } } }, '‹'),
       h('b', date(debut, { month: 'long', year: 'numeric' })),
       h('button.btn.tonal.petit-btn', { on: { click: () => { etat.mois = 0; etat.jour = 0; ici(); } } }, G.aujourdhui),
-      h('button.btn.petit-btn', { 'aria-label': G.moisSuiv, on: { click: () => { etat.mois++; etat.jour = 0; ici(); } } }, '›')),
+      h('button.btn.petit-btn.fleche-nav', { 'aria-label': G.moisSuiv, on: { click: () => { etat.mois++; etat.jour = 0; ici(); } } }, '›')),
     h('section.carte.cal-mois',
       legende,
       h('div.ligne-cal.entete-cal', h('span'), ...T.aujourdhui.jours.map((x, i) => h('span', { class: habituels[i] ? 'habituel' : '' }, x)), h('span')),
@@ -575,9 +587,16 @@ export function fichePrevue(racine, id, retour) {
   const etapes = etapesDe(p);
   const cycle = lire(p, 'cycle', '') ? coffre.trouver(String(lire(p, 'cycle', ''))) : undefined;
   const fil = cycle ? String(lire(cycle, 'filRouge', '')) : '';
+  const dureeH = dureeHabituelle(coffre.liste('seance').filter(s => s.carnet === monCarnet()), act);
   const options = () => panneau(G.prevue, fermer => [h('div.lignes',
     h('button.ligne', { on: { click: () => { fermer(); editeurPrevue(racine, ici, p, sid => seancePassee(racine, sid, ici)); } } }, h('span.lib', G.modifier), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); deplacer(p, ici); } } }, h('span.lib', G.deplacer, h('span.petit', G.deplacerAide)), h('span.val', '›')),
+    // Q156 : le coach écrit un mot sur la séance prévue de son grimpeur
+    peutEcrire() && h('button.ligne', { on: { click: () => { fermer(); ecrireMot(p, ici); } } }, h('span.lib', motDe(p) ? T.motCoach.modifier : T.motCoach.plus), h('span.val', '›')),
+    // Q158 : copier vers une autre date ; marquer sautée (raison facultative)
+    h('button.ligne', { on: { click: () => { fermer(); copier(p, ici); } } }, h('span.lib', G.copier, h('span.petit', G.copierAide)), h('span.val', '›')),
+    st !== 'faite' && st !== 'en-cours' && h('button.ligne', { on: { click: () => { fermer(); if (lire(p, 'sautee', false)) { changer(p, { sautee: false, raisonSaut: '' }).then(ici); } else marquerSautee(p, ici); } } },
+      h('span.lib', lire(p, 'sautee', false) ? G.plusSautee : G.marquerSautee), h('span.val', '›')),
     h('button.ligne', { on: { click: async () => { fermer(); const r = await supprimer([p]); retour(); message(T.plan.supprimee, { annuler: async () => { await r(); retour(); } }); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, G.supprimer)))]);
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', G.prevue), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
@@ -586,7 +605,10 @@ export function fichePrevue(racine, id, retour) {
         h('span.ligne-titre', h('span.pilule-claire', nomAct(act)), h('span.petit', [date(jour, { weekday: 'short', day: 'numeric', month: 'short' }), salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
         h('b.titre-act', String(lire(p, 'titre', '')) || nomAct(act)),
         b && h('span.petit', `${G.semaineDuBloc(b.n, b.k, b.s)}${b.phase ? ' · ' + phaseNom(b.phase) : ''}`),
+        dureeH && h('span.petit', G.dureeHabituelle(hm(dureeH))),
+        lire(p, 'sautee', false) && h('span.petit', G.sauteeCar(String(lire(p, 'raisonSaut', '')))),
         (st === 'aujourdhui') && h('b', { style: 'font-size:13px' }, G.pourCommencer)),
+      carteMot(p),
       lire(p, 'consigne', '') && h('section.carte', h('b', G.consigne), h('span', { style: 'font-size:14px;line-height:1.45' }, String(lire(p, 'consigne', '')))),
       h('section.carte', { style: 'gap:0' }, h('b', { style: 'margin-bottom:4px' }, G.etapes),
         ...(etapes.length ? etapes.map((e, i) => {
@@ -594,7 +616,30 @@ export function fichePrevue(racine, id, retour) {
           return f ? h('button.ligne', { style: 'padding:8px 0', on: { click: () => ecranFiche(racine, f, ici) } }, h('span.lib', e), h('span.val', '›'))
             : h('div.ligne', { style: `padding:8px 0;${i ? '' : 'border:none'}` }, h('span.lib', e));
         }) : [h('span.petit', G.sansEtape)])),
-      fil && h('section.carte', h('b', G.filRouge), h('span', { style: 'font-size:14px' }, fil)))));
+      fil && h('section.carte', h('b', G.filRouge), h('span', { style: 'font-size:14px' }, fil)),
+      // Q159 : plan B sans partenaire (séance de voie)
+      lire(p, 'planB', '') && h('section.carte', h('b', T.cycle.planB), h('span', { style: 'font-size:14px;line-height:1.45' }, String(lire(p, 'planB', '')))))));
+}
+
+/** Q158 : copier une séance prévue vers une autre date (une nouvelle séance prévue, la même). @param {Element} p @param {() => void} apres */
+function copier(p, apres) {
+  const jour = Number(lire(p, 'jour', 0));
+  panneau(G.copier, fermer => {
+    const c = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: new Date(jour - new Date(jour).getTimezoneOffset() * 60000).toISOString().slice(0, 10) }));
+    return [h('span.petit', G.copierAide), h('label.champ', T.plan.jour, c),
+      h('button.btn.principal', { on: { click: async () => {
+        if (!c.value) return;
+        const [a, m, j] = c.value.split('-').map(Number);
+        const d = new Date(jour); const n = new Date(a, m - 1, j, d.getHours(), d.getMinutes());
+        const valeurs = Object.fromEntries(Object.entries(p.champs).filter(([k]) => !['supprime', 'sautee', 'raisonSaut', 'jour'].includes(k)).map(([k, x]) => [k, /** @type {any} */ (x).v]));
+        await ajouter('prevue', { ...valeurs, jour: n.getTime() }); fermer(); message(G.copiee); apres();
+      } } }, G.copierBtn)];
+  });
+}
+/** Q158 : marquer une séance prévue sautée, avec une raison facultative. @param {Element} p @param {() => void} apres */
+function marquerSautee(p, apres) {
+  panneau(G.marquerSautee, fermer => [h('span.petit', G.raisonAide), h('div.lignes',
+    ...[...G.raisons, ''].map(r => h('button.ligne', { on: { click: async () => { await changer(p, { sautee: true, raisonSaut: r }); fermer(); message(G.sauteeOk); apres(); } } }, h('span.lib', r || G.sansRaison), h('span.val', '›'))))]);
 }
 
 /** Q63 : déplacer une séance prévue à un autre jour (seule cette séance bouge). @param {Element} p @param {() => void} apres */
@@ -663,7 +708,7 @@ export function ficheDuBloc(racine, id, retour) {
       carteT('var(--prog)', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', G.objectifBloc, feux.length ? G.feuxVerts(av.filter(a => a.atteint).length, feux.length) : '',
         o && h('span.petit', G.rappelObjectif(String(lire(o, 'titre', '')), jalon ? String(lire(jalon.jalon, 'titre', '')) : '')),
         ...(feux.length ? feux.map((f, i) => h('div.feu', h('span.rond', { class: av[i].atteint ? 'ok' : '' }), h('span', { style: 'flex:1;font-size:14px' }, T.objectif.critere(f.cote, f.blocs, f.discipline, '')), h('b', { style: 'font-size:13px' }, av[i].atteint ? '✓' : T.objectif.avance(av[i].blocs, av[i].requis))))
-          : [h('span.petit', G.aucunFeu)])),
+          : [h('span.petit', G.aucunFeu)]), infoCalcul('feux')),
       carteT('var(--rubrique)', PICTOS.seances, G.phases, `${e.semaines} sem.`,
         h('div.bande-phases', ...e.phases.map((p, w) => h('span.phase', { class: `${p}${!e.avant && !e.fini && w === e.semaine ? ' en-cours' : ''}`, 'aria-label': `S${w + 1} : ${phaseNom(p)}` }, `S${w + 1}`)))),
       carteT('var(--rubrique)', 'M4 5h16v15H4zM4 10h16M8 14h2M12 14h2M16 14h2', G.jours, G.semaineType,
@@ -716,6 +761,6 @@ function ligneDouleurHier(revenir) {
   const repondre = async (i, passee) => { await ajouter('douleur', { suiviDe: hier.id, zone: lire(hier, 'zone', ''), cote: lire(hier, 'cote', ''), intensite: i, passee, heure: Date.now(), seance: '' }); revenir(); };
   return h('div.rappel.rappel-douleur', { style: 'padding:12px;gap:10px' },
     h('div', { style: 'display:flex;align-items:center;gap:8px' }, picto(PICTOS.douleur, { taille: 18, trait: 2.6 }), h('b', { style: 'flex:1' }, A.encoreMal(zone + cote)), h('span.petit', A.hier(Number(lire(hier, 'intensite', 0))))),
-    h('div.boites', { role: 'group', 'aria-label': A.encoreMal(zone + cote), style: 'grid-template-columns:repeat(11,1fr);gap:3px' }, ...Array.from({ length: 11 }, (_, i) => h('button.boite', { style: 'padding:0;min-height:36px;font-size:13px', on: { click: () => repondre(i, false) } }, String(i)))),
+    h('div.boites', { role: 'group', 'aria-label': A.encoreMal(zone + cote), style: 'grid-template-columns:repeat(11,1fr);gap:3px' }, ...Array.from({ length: 11 }, (_, i) => h('button.boite', { style: 'padding:0;min-height:44px;font-size:13px', on: { click: () => repondre(i, false) } }, String(i)))),
     h('button.btn.moyen', { on: { click: () => repondre(0, true) } }, A.passee));
 }

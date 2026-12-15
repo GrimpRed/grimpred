@@ -167,3 +167,25 @@ if (typeof document !== 'undefined') {
   document.addEventListener('input', effacerErreurs, true);
   document.addEventListener('click', effacerErreurs, true);
 }
+
+// F4 (0.6.7) : une PWA installée sur iPhone n'a pas de geste de retour. Glisser depuis le bord
+// gauche fait comme « ‹ » (le premier bouton ‹ de l'en-tête). Rien quand un panneau est ouvert
+// (notation d'une tuile, choix) : on le ferme d'abord.
+if (typeof document !== 'undefined') {
+  /** @type {{x: number, y: number, t: number}|null} */
+  let depart = null;
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    depart = t && e.touches.length === 1 && t.clientX < 24 && !document.querySelector('.panneau, .voile') ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!depart) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - depart.x, dy = Math.abs(t.clientY - depart.y);
+    const rapide = Date.now() - depart.t < 800;
+    depart = null;
+    if (dx < 70 || dy > 60 || !rapide) return;
+    const retour = [...document.querySelectorAll('.ecran > header.entete button.icone')].find(b => b.textContent?.trim() === '‹');
+    if (retour instanceof HTMLElement) retour.click();
+  }, { passive: true });
+}

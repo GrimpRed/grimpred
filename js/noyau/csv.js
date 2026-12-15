@@ -3,6 +3,7 @@
 // Mes données seulement pour le journal ; salles et blocs en entier (commun).
 // Pas chiffré : l'écran le dit (santé comprise).
 
+import { definitions } from './mesures.js';
 import { lire, estSupprime } from './modele.js';
 import { equivalence, COULEURS, INCLINAISONS } from './echelles.js';
 import { duree } from './calculs.js';
@@ -91,6 +92,14 @@ export function tableaux(tous, carnet) {
       Boolean(lire(d, 'passee', false)), String(lire(d, 'seance', '')), String(lire(d, 'suiviDe', ''))];
   });
 
+  // N1 : les mesures, une colonne par mesure (celles de base puis les siennes)
+  const profil = vivants.find(e => e.type === 'profil' && e.carnet === carnet);
+  const defs = definitions(profil).toutes;
+  const mesures = ordre(miens('mesure'), 'date').map(m => {
+    const v = /** @type {Record<string, number>} */ (lire(m, 'valeurs', {}));
+    return [m.id, date(Number(lire(m, 'date', 0))), ...defs.map(d => v[d.cle] ?? ''), String(lire(m, 'note', ''))];
+  });
+
   const salles = communs('salle').map(s => [s.id, String(lire(s, 'nom', '')),
     (/** @type {string[]} */ (lire(s, 'disciplines', ['bloc']))).map(d => lib(S.activites, d)).join(', '),
     communs('secteur').filter(x => lire(x, 'salle') === s.id).map(x => String(lire(x, 'nom', ''))).join(', ')]);
@@ -104,6 +113,7 @@ export function tableaux(tous, carnet) {
     'séances.csv': tableau(['id', 'date', 'début', 'fin', 'durée (min)', 'activité', 'salle', 'assurage', 'passages', 'réussis', 'effort (1-10)', 'forme', 'distance (km)', 'ce que j\'ai appris', 'pour la prochaine fois', 'bilan fait'], seances),
     'passages.csv': tableau(['id', 'séance', 'date', 'heure', 'discipline', 'salle', 'bloc', 'couleur', 'cote', 'équivalence', 'inclinaison', 'résultat', 'ressenti', 'cause', 'assurage'], lignesPassages),
     'douleurs.csv': tableau(['id', 'date', 'heure', 'zone', 'côté', 'intensité (0-10)', 'passée', 'séance', 'suite de'], douleurs),
+    'mesures.csv': tableau(['id', 'date', ...defs.map(d => d.nom + (d.unite ? ` (${d.unite})` : '')), 'note'], mesures),
     'salles.csv': tableau(['id', 'nom', 'disciplines', 'secteurs'], salles),
     'blocs.csv': tableau(['id', 'salle', 'discipline', 'couleur', 'cote', 'équivalence', 'inclinaison', 'secteur', 'couloir', 'nom', 'monté le', 'démonté'], blocs)
   };

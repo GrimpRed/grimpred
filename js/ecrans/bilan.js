@@ -5,10 +5,11 @@
 
 import { h, afficher, picto, PICTOS, panneau } from './dom.js';
 import { T } from '../textes.js';
+import { carteEnGros } from './engros.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { resume, hm } from '../noyau/calculs.js';
+import { resume, hm, premiereReussite } from '../noyau/calculs.js';
 import { planCourt } from './programme.js';
 import { passagesDe, ecranSeance, panneauDouleur } from './seance.js';
 import { nomDuBloc, court } from './tuile.js';
@@ -71,7 +72,15 @@ export function ecranBilan(racine, id, retour) {
 
   // compléter les passages
   // Q31 : le plus récent en haut
-  const aPreciser = [...ps].reverse().filter(p => (lire(p, 'resultat') === 'echec' && !lire(p, 'cause', '')) || (lire(p, 'resultat') === 'ok' && !lire(p, 'ressenti', '')));
+  const aPreciser = [...ps].reverse().filter(p => !lire(p, 'enGros', false)).filter(p => (lire(p, 'resultat') === 'echec' && !lire(p, 'cause', '')) || (lire(p, 'resultat') === 'ok' && !lire(p, 'ressenti', '')));
+  /** Q154 : « flash », « à vue » ou « après travail » sur la première réussite d'un bloc. @param {Element} p */
+  const styleDe = (p) => {
+    const b = String(lire(p, 'bloc', ''));
+    if (!b || lire(p, 'resultat') !== 'ok') return '';
+    const pr = premiereReussite(coffre.liste('passage').filter(x => lire(x, 'bloc') === b && x.carnet === p.carnet));
+    return pr && pr.heure === Number(lire(p, 'heure', 0)) ? T.seance.styles[pr.style] : '';
+  };
+  const premieres = ps.filter(p => styleDe(p));
   /** @param {Element} p */
   const lignePassage = (p) => {
     const ok = lire(p, 'resultat') === 'ok';
@@ -87,7 +96,8 @@ export function ecranBilan(racine, id, retour) {
         // V9 (0.6.5) : le résultat en petit rond devant, comme dans le fil
         h('span.marque-ligne', { class: ok ? 'ok' : 'echec', 'aria-hidden': 'true' }, ok ? '✓' : '✗'),
         h('span.mini', { style: `background:${c.fond};color:${c.encre}` }, court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', '')))),
-        h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', ''))))),
+        h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', '')))),
+        styleDe(p) && h('span.pilule-style', styleDe(p))),
       groupe);
   };
 
@@ -172,6 +182,12 @@ export function ecranBilan(racine, id, retour) {
         h('button.btn.ajout.petit-btn', { 'aria-label': T.seance.noterDouleur, on: { click: () => panneauDouleur(id, () => ecranBilan(racine, id, retour), finT || debut) } }, '+')),
       act === 'course' && h('section.carte', h('h2', B.distance), distance),
       aPreciser.length > 0 && h('section.repli', { 'open-repli': '' }, h('div.tete', { style: 'min-height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, B.completer), h('span.resume', B.aPreciser(aPreciser.length))), ...aPreciser.map(lignePassage)),
+      // Q154 : les premières réussites de la séance, avec flash, à vue ou après travail
+      premieres.length > 0 && h('section.carte', { style: 'gap:6px' }, h('h2', B.premieres),
+        ...premieres.map(p => { const b = coffre.trouver(String(lire(p, 'bloc', ''))); return h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:14px;min-height:32px' },
+          h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : ''), h('span.pilule-style', styleDe(p))); })),
+      // Q162 : « En gros »
+      carteEnGros(seance),
       echoues.length > 0 && h('section.carte', h('h2', B.projets), h('p.petit', { style: 'margin:0' }, B.projetsAide), projetsZone),
       // Q80 : « Pour la prochaine fois » avant « Ce que j'ai appris »
       h('section.carte', h('h2', B.prochaineFois), h('p.petit', { style: 'margin:0' }, B.prochaineAide), prochaine),

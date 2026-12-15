@@ -1,14 +1,15 @@
 // Coach et suivi (v0.6, D4, Q35 à Q37) : carnets des grimpeurs, bandeau,
 // lien par 4 mots, envois chiffrés, interrupteurs santé, fin de suivi, mineurs.
 
-import { h, afficher, panneau, message } from './dom.js';
+import { h, afficher, panneau, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
 import { ajouterChezMoi, changer, monCarnet, proprietaire, choisirCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { nouvelId } from '../noyau/ids.js';
-import { carteT, crayon as crayonNuit } from './tuiles.js';
+import { carteT } from './tuiles.js';
+import { etatJalons } from '../noyau/plan.js';
 import { creerIdentite, fiche, lireFiche, quatreMots, chiffrerEnvoi, lireEnvoi, dechiffrerEnvoi, aEnvoyer, aAccepter } from '../noyau/echange.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -52,40 +53,37 @@ export function pastille(g, plein = false) {
   return h('span.initiale', { class: `${n < 0 ? 'moi' : 'g' + n}${plein ? ' pleine' : ''}`, 'aria-hidden': 'true' }, g ? initiale(String(lire(g, 'prenom', ''))) : (monPrenom() ? initiale(monPrenom()) : '•'));
 }
 
-/**
- * En-tête de Programme et d'Évolution (remarque du 14/12, remplace le bandeau) : chez un coach,
- * son initiale en haut à gauche ouvre « Quel carnet ? » ; dans le carnet d'un grimpeur, la barre
- * prend sa couleur et affiche « Carnet de Léa » sous le titre.
- * @param {HTMLElement} racine @param {() => void} revenir @param {string} titre @param {(() => void)|null} [menu]
- */
-export function enteteCarnet(racine, revenir, titre, menu) {
-  const coach = estCoach();
-  const c = monCarnet();
-  const g = coach && c !== proprietaire() ? grimpeurDe(c) : undefined;
-  return h('header.entete', { class: g ? `groupe g${Number(lire(g, 'couleur', 0)) % 8}` : '' },
-    coach ? h('button.icone.choix-carnet', { 'aria-label': K.choisirCarnet, on: { click: () => changerCarnet(racine, revenir) } }, initiale(g ? String(lire(g, 'prenom', '')) : monPrenom()), h('span', { 'aria-hidden': 'true', style: 'font-size:10px;margin-left:1px' }, '▾')) : null,
-    h('div.titre-entete', h('h1.grand', titre), g && h('span.sous-titre', K.carnetDe(String(lire(g, 'prenom', ''))))),
-    menu ? h('button.icone', { 'aria-label': T.options, on: { click: menu } }, '⋯') : (coach ? h('span.icone-vide') : null));
-}
-/** Ce que le grimpeur partage en santé (D11), montré dans « Quel carnet ? ». @param {string} c */
-function partageDe(c) {
-  const l = lienVers(c);
-  /** @type {Sante|undefined} */
-  const s = l ? lire(l, 'santeRecue', undefined) : undefined;
-  return !l ? K.sansApp : s ? K.partage(s) : K.rienRecu;
-}
 /** Prénom du propriétaire du téléphone. */
 function monPrenom() { const p = coffre.liste('profil').find(x => x.carnet === proprietaire()); return p ? String(lire(p, 'prenom', '')) : ''; }
 
-/** @param {HTMLElement} racine @param {() => void} revenir */
-function changerCarnet(racine, revenir) {
-  panneau(K.choisirCarnet, fermer => [
-    h('div.liste-carnets',
-      h('button.ligne', { 'aria-pressed': String(monCarnet() === proprietaire()), on: { click: () => { choisirCarnet(proprietaire()); fermer(); revenir(); } } }, pastille(undefined), h('span.lib', K.monCarnet)),
-      ...grimpeurs().map(g => h('button.ligne', { 'aria-pressed': String(monCarnet() === lire(g, 'carnetId', '')), on: { click: () => { choisirCarnet(String(lire(g, 'carnetId', ''))); fermer(); revenir(); } } },
-        pastille(g), h('span.lib', String(lire(g, 'prenom', '')), h('span.petit', partageDe(String(lire(g, 'carnetId', ''))))), h('span.val', monCarnet() === lire(g, 'carnetId', '') ? '✓' : '')))),
-    h('button.btn.tonal', { on: { click: () => { fermer(); ecranGrimpeurs(racine, revenir); } } }, K.mesGrimpeurs + ' ›')
-  ]);
+/**
+ * Carnet d'un grimpeur ouvert par le coach (0.6.6, Q142 à Q147) : on y entre seulement
+ * par la page du grimpeur ; la barre du bas et ▶ ramènent au carnet du coach (Q143).
+ * @type {{carnet: string, page: () => void}|null}
+ */
+let vue = null;
+/** Le carnet du grimpeur que le coach regarde, s'il y en a un. */
+export function carnetVu() { return vue && vue.carnet === monCarnet() && monCarnet() !== proprietaire() ? vue : null; }
+/** Revenir à son propre carnet. */
+export function quitterCarnet() { vue = null; choisirCarnet(proprietaire()); }
+/** Le carnet regardé appartient-il à un grimpeur sans l'app (Q145) ? */
+export function carnetSansApp() { const v = carnetVu(); return !!v && !lienVers(v.carnet); }
+
+/**
+ * En-tête de Programme et d'Évolution. Dans le carnet d'un grimpeur : barre à sa couleur,
+ * « ‹ » vers sa page, « Programme de Léa ». Sinon, le titre seul (le choix de carnet en haut
+ * à gauche est retiré, Q142).
+ * @param {HTMLElement} racine @param {() => void} revenir @param {string} titre @param {(() => void)|null} [menu]
+ */
+export function enteteCarnet(racine, revenir, titre, menu) {
+  void racine; void revenir;
+  const v = carnetVu();
+  const g = v ? grimpeurDe(v.carnet) : undefined;
+  if (v && g) return h('header.entete', { class: `groupe g${Number(lire(g, 'couleur', 0)) % 8}` },
+    h('button.icone', { 'aria-label': K.retourPage(String(lire(g, 'prenom', ''))), on: { click: v.page } }, '‹'),
+    h('div.titre-entete', h('h1.grand', K.titreDe(titre, String(lire(g, 'prenom', ''))))),
+    menu ? h('button.icone', { 'aria-label': T.options, on: { click: menu } }, '⋯') : h('span.icone-vide'));
+  return h('header.entete', h('div.titre-entete', h('h1.grand', titre)), menu ? h('button.icone', { 'aria-label': T.options, on: { click: menu } }, '⋯') : null);
 }
 
 /**
@@ -103,19 +101,66 @@ export function ecranGrimpeurs(racine, retour) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', K.mesGrimpeurs), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
       gs.length === 0 && h('div.vide', h('strong', K.aucunGrimpeur), h('span', K.aucunGrimpeurAide)),
-      // Q115 : une carte pleine à la couleur du grimpeur (H4) ; toucher = son carnet, ✎ = sa fiche
+      // Q166 : « Aujourd'hui de mes grimpeurs »
+      gs.length > 0 && aujourdhuiGrimpeurs(racine, gs, ici),
+      // Q115 : une carte pleine à la couleur du grimpeur (H4)
       ...gs.map(g => {
         const c = String(lire(g, 'carnetId', ''));
         const l = lienVers(c);
         const etatLien = l ? K.relieRecu(lire(l, 'dernierRecu', 0) ? K.ilYaJours(Math.floor((Date.now() - Number(lire(l, 'dernierRecu', 0))) / 86_400_000)) : K.rienRecuCourt) : lire(g, 'lienPrevu', false) ? K.aRelier : K.sansAppCourt;
         const ds = derniereSeance(c);
-        // H4 : carte pleine ; toucher la carte = son carnet, le crayon = sa fiche (deux boutons côte à côte, jamais l'un dans l'autre)
-        return h('div.carte-personne', { class: `p${Number(lire(g, 'couleur', 0)) % 8}` },
-          h('button.zone-carnet', { 'aria-label': `${String(lire(g, 'prenom', ''))} : ${K.ouvrirCarnet}`, on: { click: () => { choisirCarnet(c); (ouvrirCarnet ?? retour)(); } } },
-            h('span.initiale-blanche', initiale(String(lire(g, 'prenom', '')))),
-            h('span.corps', h('b', String(lire(g, 'prenom', ''))), h('span', [etatLien, lire(g, 'mineur', false) ? K.mineurAccord : ''].filter(Boolean).join(' · ')), h('span', ds ? K.derniereSeance(date(ds)) : '—'))),
-          crayonNuit(K.ficheDe(String(lire(g, 'prenom', ''))), () => ficheGrimpeur(racine, g.id, ici)));
+        // 0.6.6 (Q142) : toute la carte ouvre la page du grimpeur
+        // Q165 : douleur récente (si partagée) et jalon en cours sur la carte
+        const dl = douleurRecente(c);
+        const jl = jalonEnCours(c);
+        return h('button.carte-personne', { class: `p${Number(lire(g, 'couleur', 0)) % 8}`, 'aria-label': `${String(lire(g, 'prenom', ''))} : ${K.ouvrirPage}`, on: { click: () => pageGrimpeur(racine, g.id, ici) } },
+          h('span.initiale-blanche', initiale(String(lire(g, 'prenom', '')))),
+          h('span.corps', h('b', String(lire(g, 'prenom', ''))), h('span', [etatLien, lire(g, 'mineur', false) ? K.mineurAccord : ''].filter(Boolean).join(' · ')), h('span', ds ? K.derniereSeance(date(ds)) : K.aucuneSeance),
+            jl && h('span', K.jalonCarte(jl)), dl && h('b.douleur-carte', K.douleurCarte(dl.zone, dl.i))),
+          h('span.fleche', '›'));
       }))));
+}
+
+/** Q165 : la douleur la plus récente d'un carnet (7 jours ; seulement ce qui a été partagé). @param {string} c */
+function douleurRecente(c) {
+  const d = coffre.liste('douleur').filter(x => x.carnet === c && !lire(x, 'suiviDe', '') && Date.now() - Number(lire(x, 'heure', 0)) < 7 * 86_400_000)
+    .sort((a, b) => Number(lire(b, 'heure', 0)) - Number(lire(a, 'heure', 0)))[0];
+  return d ? { zone: T.seance.zones[/** @type {keyof typeof T.seance.zones} */ (lire(d, 'zone', 'autre'))] ?? '', i: Number(lire(d, 'intensite', 0)) } : null;
+}
+/** Q165 : le titre du jalon en cours d'un carnet. @param {string} c */
+function jalonEnCours(c) {
+  const o = coffre.liste('objectif').filter(x => x.carnet === c && lire(x, 'actif', true)).sort((a, b) => Number(lire(b, 'echeance', 0)) - Number(lire(a, 'echeance', 0)))[0];
+  if (!o) return '';
+  const js = coffre.liste('jalon').filter(j => lire(j, 'objectif') === o.id);
+  const e = etatJalons(js, coffre.liste('passage').filter(p => p.carnet === c), coffre.trouver).find(x => x.enCours);
+  return e ? String(lire(e.jalon, 'titre', '')) : '';
+}
+
+/**
+ * Q166 : « Aujourd'hui de mes grimpeurs » en tête de Mes grimpeurs : qui grimpe aujourd'hui,
+ * douleurs partagées récentes, bilans de groupe à compléter, envois en attente. Une ligne mène à la page.
+ * @param {HTMLElement} racine @param {Element[]} gs @param {() => void} ici
+ */
+function aujourdhuiGrimpeurs(racine, gs, ici) {
+  const auj = new Date(); auj.setHours(0, 0, 0, 0);
+  /** @type {HTMLElement[]} */
+  const lignes = [];
+  for (const g of gs) {
+    const c = String(lire(g, 'carnetId', ''));
+    const prenom = String(lire(g, 'prenom', ''));
+    const page = () => pageGrimpeur(racine, g.id, ici);
+    const ligne = (/** @type {string} */ t) => lignes.push(h('button.ligne', { on: { click: page } }, pastille(g), h('span.lib', t), h('span.val', '›')));
+    const prevues = coffre.liste('prevue').filter(p => p.carnet === c && Number(lire(p, 'jour', 0)) === auj.getTime() && !lire(p, 'sautee', false));
+    if (prevues.length) ligne(K.grimpeAujourdhui(prenom, String(lire(prevues[0], 'titre', '')) || T.seance.activites[/** @type {'bloc'} */ (String(lire(prevues[0], 'activite', 'bloc')))]));
+    const dl = douleurRecente(c);
+    if (dl && dl.i >= 4) ligne(K.douleurCarte(dl.zone, dl.i) + ' · ' + prenom);
+    if (coffre.liste('seance').some(s => s.carnet === c && lire(s, 'groupe', '') && lire(s, 'fin', 0) && !lire(s, 'bilanFait', false))) ligne(K.bilanAFaire(prenom));
+    const l = lienVers(c);
+    const dernierEnvoi = l ? Number(lire(l, 'dernierEnvoi', 0)) : 0;
+    if (l && coffre.tous().some(e => e.carnet === c && e.type !== 'seance' && e.type !== 'passage' && Object.values(e.champs).some(x => /** @type {any} */ (x).t > dernierEnvoi))) ligne(K.envoiAttente(prenom));
+  }
+  return h('section.carte', { style: 'gap:0' }, h('b', { style: 'margin-bottom:4px' }, K.aujourdhuiGrimpeurs),
+    ...(lignes.length ? lignes : [h('span.petit', K.rienAujourdhui)]));
 }
 
 /**
@@ -160,13 +205,16 @@ function nouveauGrimpeur(racine, retour) {
 }
 
 /**
- * Fiche d'un grimpeur (côté coach).
+ * Page d'un grimpeur (0.6.6, Q142 = A) : en-tête à sa couleur, deux gros boutons Programme et
+ * Évolution (seul accès à son carnet), lien et envoi, ce qu'il partage ; ⋯ Modifier, Retirer.
  * @param {HTMLElement} racine @param {string} id @param {() => void} retour
  */
-function ficheGrimpeur(racine, id, retour) {
+export function pageGrimpeur(racine, id, retour) {
   const g = coffre.trouver(id);
-  if (!g) { retour(); return; }
-  const ici = () => ficheGrimpeur(racine, id, retour);
+  if (!g) { quitterCarnet(); retour(); return; }
+  const revenir = () => { quitterCarnet(); retour(); };
+  const ici = () => pageGrimpeur(racine, id, retour);
+  quitterCarnet();
   const c = String(lire(g, 'carnetId', ''));
   const l = lienVers(c);
   const prenom = String(lire(g, 'prenom', ''));
@@ -177,12 +225,28 @@ function ficheGrimpeur(racine, id, retour) {
   const options = () => panneau(prenom, fermer => [h('div.lignes',
     h('button.ligne', { on: { click: () => { fermer(); modifierGrimpeur(g, ici); } } }, h('span.lib', K.modifier, h('span.petit', K.prenomCouleur)), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(K.retirer, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, K.retirerAide(prenom)),
-      h('button.btn.danger', { on: { click: async () => { await retirerCarnet(c); f2(); message(K.retire(prenom)); retour(); } } }, K.retirerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, K.retirer)))]);
+      h('button.btn.danger', { on: { click: async () => { await retirerCarnet(c); f2(); message(K.retire(prenom)); revenir(); } } }, K.retirerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, K.retirer)))]);
+  // résumés des deux boutons
+  const auj = new Date(); auj.setHours(0, 0, 0, 0);
+  const lun = new Date(auj); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7));
+  const aVenir = coffre.liste('prevue').filter(p => p.carnet === c && Number(lire(p, 'jour', 0)) >= auj.getTime()).length;
+  const cetteSemaine = coffre.liste('seance').filter(x => x.carnet === c && Number(lire(x, 'debut', 0)) >= lun.getTime()).length;
+  const entrer = (/** @type {'programme'|'evolution'} */ o) => { vue = { carnet: c, page: ici }; choisirCarnet(c); (ouvrirCarnet ?? (() => {}))(o); };
+  const gros = (/** @type {'programme'|'evolution'} */ o, /** @type {string} */ titre, /** @type {string} */ resume, /** @type {string} */ ico) =>
+    h('button.gros-acces', { 'data-acces': o, on: { click: () => entrer(o) } },
+      h('span.rond-acces', picto(ico, { taille: 20 })), h('b', titre), h('span.petit', resume), h('span.ouvrir', `${K.ouvrir} ›`));
+  const sous = [l ? (lire(l, 'depuis', 0) ? K.relieDepuisLe(date(Number(lire(l, 'depuis', 0)))) : K.relie) : K.sansAppCourt,
+    lire(g, 'mineur', false) && accord ? K.accordDe(accord.nom, accord.date) : ''].filter(Boolean).join(' · ');
   afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', prenom), h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
+    h('header.entete', { class: `groupe g${Number(lire(g, 'couleur', 0)) % 8}` },
+      h('button.icone', { 'aria-label': T.retour, on: { click: revenir } }, '‹'),
+      h('div.titre-entete', h('h1.grand', prenom), h('span.sous-titre', sous)),
+      h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
-      h('button.carte-personne', { class: `p${Number(lire(g, 'couleur', 0)) % 8}`, on: { click: () => { choisirCarnet(c); (ouvrirCarnet ?? retour)(); } } },
-        h('span.initiale-blanche', initiale(prenom)), h('span.corps', h('b', prenom), h('span', [K.ouvrirCarnet, lire(g, 'mineur', false) && accord ? K.accordDe(accord.nom, accord.date) : ''].filter(Boolean).join(' · '))), h('span', '›')),
+      h('div.deux-acces',
+        gros('programme', T.onglets.programme, aVenir ? K.prevuesAVenir(aVenir) : K.rienDePrevu, PICTOS.seances),
+        gros('evolution', T.onglets.evolution, K.seancesSemaine(cetteSemaine), PICTOS.progres)),
+      !l && h('div.rappel-carte', h('b', K.sansAppTitre(prenom)), h('span', K.sansAppTiens)),
       carteT('var(--rubrique)', ICO_GROUPE, K.lien, l ? K.relie : K.sansAppCourt,
         l && ligne(K.dernierEnvoi, lire(l, 'dernierEnvoi', 0) ? date(Number(lire(l, 'dernierEnvoi', 0))) : '—'),
         l && ligne(K.dernierRecu, lire(l, 'dernierRecu', 0) ? date(Number(lire(l, 'dernierRecu', 0))) : '—'),
@@ -190,7 +254,12 @@ function ficheGrimpeur(racine, id, retour) {
           : h('button.btn.tonal', { on: { click: () => ecranRelier(racine, ici, { existant: g }) } }, K.relierExistant),
         h('span.petit', l ? K.envoyerAide : K.sansAppAide)),
       l && carteT('var(--douleur)', ICO_CADENAS, K.cequIlPartage, K.cestLuiQuiChoisit,
-        ligne(T.seance.douleur, (/** @type {any} */ (s))?.douleurs ? K.oui : K.non), ligne(K.notes, (/** @type {any} */ (s))?.notes ? K.oui : K.non)))));
+        ligne(T.seance.douleur, (/** @type {any} */ (s))?.douleurs ? K.oui : K.non), ligne(K.mesures, (/** @type {any} */ (s))?.mesures ? K.oui : K.non), ligne(K.notes, (/** @type {any} */ (s))?.notes ? K.oui : K.non)))));
+}
+/** Ouvre la page du grimpeur d'un carnet (rappels du coach, Q116). @param {HTMLElement} racine @param {string} c @param {() => void} retour */
+export function pageDuCarnet(racine, c, retour) {
+  const g = grimpeurDe(c);
+  if (g) pageGrimpeur(racine, g.id, retour);
 }
 
 /** Modifier le prénom et la couleur d'un grimpeur. @param {Element} g @param {() => void} apres */
@@ -206,9 +275,9 @@ function modifierGrimpeur(g, apres) {
   });
 }
 
-/** Ouvre Séances après « Ouvrir son carnet » (fixé par l'écran principal). @type {(() => void)|undefined} */
+/** Ouvre Programme ou Évolution du carnet choisi (fixé par l'écran principal). @type {((o: 'programme'|'evolution') => void)|undefined} */
 let ouvrirCarnet;
-/** @param {() => void} f */
+/** @param {(o: 'programme'|'evolution') => void} f */
 export function quandOuvrirCarnet(f) { ouvrirCarnet = f; }
 
 /** Retire le carnet d'un grimpeur du téléphone du coach (fin de suivi). @param {string} c */
@@ -217,7 +286,7 @@ async function retirerCarnet(c) {
   for (const l of coffre.liste('lien').filter(x => x.carnet === proprietaire() && lire(x, 'carnetAutre', '') === c)) await changer(l, { fin: true });
   const g = grimpeurDe(c);
   if (g) await changer(g, { supprime: true });
-  if (monCarnet() === c) choisirCarnet(proprietaire());
+  if (monCarnet() === c) quitterCarnet();
 }
 
 /**
@@ -369,11 +438,11 @@ export async function recevoir(racine, revenir, deja) {
 export function ecranMonCoach(racine, retour) {
   const ici = () => ecranMonCoach(racine, retour);
   const coachs = liens().filter(l => String(lire(l, 'role', '')) === 'coach');
-  /** @param {Element} l @param {'douleurs'|'notes'} cle @param {string} lib @param {string} aide */
+  /** @param {Element} l @param {'douleurs'|'notes'|'mesures'} cle @param {string} lib @param {string} aide */
   const inter = (l, cle, lib, aide) => {
     /** @type {Sante} */
     const s = lire(l, 'sante', { douleurs: false, notes: false });
-    return h('button.carte-lien', { role: 'switch', 'aria-checked': String(s[cle]), on: { click: async () => { await changer(l, { sante: { ...s, [cle]: !s[cle] } }); ici(); } } },
+    return h('button.carte-lien', { role: 'switch', 'aria-checked': String(Boolean(s[cle])), on: { click: async () => { await changer(l, { sante: { ...s, [cle]: !s[cle] } }); ici(); } } },
       h('span.corps', { style: 'gap:2px' }, h('b', lib), h('span.petit', aide)), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(s[cle]) }));
   };
   const seancesDepuis = (/** @type {Element} */ l) => coffre.liste('seance').filter(x => x.carnet === proprietaire() && Number(lire(x, 'fin', 0)) > Number(lire(l, 'dernierEnvoi', 0))).length;
@@ -397,6 +466,7 @@ export function ecranMonCoach(racine, retour) {
             h('span.etiquette', K.ceQueJePartage),
             inter(l, 'douleurs', K.partagerDouleurs, K.partagerDouleursAide),
             inter(l, 'notes', K.partagerNotes, K.partagerNotesAide),
+            inter(l, 'mesures', K.partagerMesures, K.partagerMesuresAide),
             h('p.aide', K.santeHonnete)));
       }),
       h('button.carte-lien.pointilles', { on: { click: () => ecranRelier(racine, ici, {}) } }, h('b', { style: 'flex:1' }, K.plusRelierCoach), h('span.fleche', '›')))));

@@ -2,6 +2,7 @@
 // déverrouillage ou écran principal. Reverrouille après 5 min hors de l'app,
 // jamais pendant une séance (D2).
 
+import './ecrans/aide.js';   // Q163 : la dernière erreur est notée dès le lancement
 import * as coffre from './stockage/coffre.js';
 import { demanderPersistance, ecrireMeta } from './stockage/base.js';
 import * as theme from './adaptateurs/theme.js';

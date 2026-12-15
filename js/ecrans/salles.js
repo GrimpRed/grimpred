@@ -3,6 +3,8 @@
 // « + bloc », démontés repliés), échelle et équivalences, nouveau bloc, fiche
 // d'un bloc, partage et réception d'une salle en fichier non chiffré.
 
+import { panneauResultat } from './passage.js';
+import { premiereReussite } from '../noyau/calculs.js';
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import { crayon } from './tuiles.js';
@@ -61,7 +63,6 @@ export async function importerSalle(texte) {
  */
 export function ongletSalles(racine, revenir) {
   const salles = coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr'));
-  const recevoir = async () => { const texte = await fichiers.choisir(); if (texte && await importerSalle(texte)) revenir(); };
   return [
     h('header.entete', h('h1.grand', S.titre)),
     h('div.contenu',
@@ -76,9 +77,8 @@ export function ongletSalles(racine, revenir) {
             h('b', String(lire(s, 'nom', ''))), h('span', { style: 'font-size:14px;color:#3E4348' }, `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb)}`), h('span', { style: 'font-size:12px;color:#4A4F55' }, ech)),
           crayon(S.modifierSalle(String(lire(s, 'nom', ''))), () => ecranEchelle(racine, s.id, ds[0], revenir))); // V11 : H3 partout
       }),
-      h('div.rangee',
-        h('button.btn.ajout.moyen', { on: { click: () => nouvelleSalle(racine, revenir) } }, S.ajouter),
-        h('button.btn.moyen', { on: { click: recevoir } }, S.recevoir)),
+      // F9 : recevoir une salle passe par Outils › Ouvrir un fichier (Q108)
+      h('button.btn.ajout.moyen', { on: { click: () => nouvelleSalle(racine, revenir) } }, S.ajouter),
       h('p.petit', S.partageAide))
   ];
 }
@@ -299,7 +299,7 @@ function ecranEchelle(racine, id, d, retour) {
   };
   const dessiner = () => {
     liste.replaceChildren(...niveaux.map((x, i) => h('div.niveau-ligne',
-      h('input', { type: 'text', value: x.n, maxlength: 10, 'aria-label': S.niveauN(i + 1), style: 'width:70px;height:36px;border-radius:9px;border:1.5px solid var(--encre);background:transparent;padding:0 8px;font:800 17px var(--chiffres);color:var(--encre)',
+      h('input', { type: 'text', value: x.n, maxlength: 10, 'aria-label': S.niveauN(i + 1), style: 'width:70px;height:44px;border-radius:9px;border:1.5px solid var(--encre);background:transparent;padding:0 8px;font:800 17px var(--chiffres);color:var(--encre)',
         on: { input: (/** @type {Event} */ e) => { x.n = /** @type {HTMLInputElement} */ (e.target).value.trim(); } } }),
       h('span', { style: 'flex:1;color:var(--gris)' }, '≈'),
       h('select.choix-liste', { 'aria-label': S.equivalenceDe(x.n), on: { change: (/** @type {Event} */ e) => { x.eq = /** @type {HTMLSelectElement} */ (e.target).value; } } },
@@ -326,19 +326,21 @@ function ecranEchelle(racine, id, d, retour) {
 
 /**
  * Panneau « Nouveau bloc » (ou modifier un bloc existant).
- * @param {{salle: Element, discipline: Discipline, secteur?: string, bloc?: Element}} o
+ * @param {{salle: Element, discipline: Discipline, secteur?: string, bloc?: Element, depart?: {couleur: string, nuance: string, niveau: string, inclinaison: string, secteur: string}}} o
  * @param {(bloc: Element) => void} fini
  */
 export function panneauBloc(o, fini) {
   const echelle = echelleDe(o.salle, o.discipline);
   const secteurs = secteursDe(o.salle.id, o.discipline);
   const b = o.bloc;
+  // Q157 : « Créer et en ajouter un autre » rouvre le panneau avec les réglages du précédent (o.depart)
+  const d0 = o.depart;
   const etat = {
-    couleur: b ? String(lire(b, 'couleur', 'rose')) : 'rose',
-    nuance: b ? String(lire(b, 'nuance', '')) : '',
-    niveau: b ? String(lire(b, 'niveau', '')) : (echelle[Math.floor(echelle.length / 2)]?.n ?? ''),
-    inclinaison: b ? String(lire(b, 'inclinaison', 'vertical')) : 'vertical',
-    secteur: b ? String(lire(b, 'secteur', '')) : (o.secteur ?? '')
+    couleur: b ? String(lire(b, 'couleur', 'rose')) : d0?.couleur ?? 'rose',
+    nuance: b ? String(lire(b, 'nuance', '')) : d0?.nuance ?? '',
+    niveau: b ? String(lire(b, 'niveau', '')) : d0?.niveau ?? (echelle[Math.floor(echelle.length / 2)]?.n ?? ''),
+    inclinaison: b ? String(lire(b, 'inclinaison', 'vertical')) : d0?.inclinaison ?? 'vertical',
+    secteur: b ? String(lire(b, 'secteur', '')) : d0?.secteur ?? (o.secteur ?? '')
   };
   /**
    * @param {HTMLElement} conteneur
@@ -391,7 +393,13 @@ export function panneauBloc(o, fini) {
       const valeurs = { ...etat, nom: champNom.value.trim(), couloir: o.discipline === 'voie' ? champCouloir.value.trim() : '' };
       const el = b ? await changer(b, valeurs) : await ajouter('bloc', { salle: o.salle.id, discipline: o.discipline, monte: Date.now(), archive: false, ...valeurs });
       fermer(); fini(el);
-    } } }, b ? T.enregistrer : S.creerBloc(o.discipline))
+    } } }, b ? T.enregistrer : S.creerBloc(o.discipline)),
+    !b && h('button.btn.tonal', { on: { click: async () => {
+      const valeurs = { ...etat, nom: champNom.value.trim(), couloir: o.discipline === 'voie' ? champCouloir.value.trim() : '' };
+      const el = await ajouter('bloc', { salle: o.salle.id, discipline: o.discipline, monte: Date.now(), archive: false, ...valeurs });
+      fermer(); fini(el); message(S.blocCree);
+      panneauBloc({ ...o, depart: { ...etat } }, fini);
+    } } }, S.creerEtAutre)
   ]);
 }
 
@@ -411,11 +419,15 @@ export function ficheBloc(racine, id, retour) {
   const monte = new Date(Number(lire(bloc, 'monte', 0))).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long' });
   const ici = () => ficheBloc(racine, id, retour);
   const essais = coffre.liste('passage').filter(p => lire(p, 'bloc') === id && p.carnet === monCarnet()).sort((a, b) => Number(lire(b, 'heure', 0)) - Number(lire(a, 'heure', 0)));
-  const premierOk = [...essais].reverse().find(p => lire(p, 'resultat') === 'ok');
-  const resumeEssais = S.resumeEssais(essais.length, premierOk ? new Date(Number(lire(premierOk, 'heure', 0))).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }) : '');
+  // Q154 : flash, à vue ou après n essais, calculé à partir des passages
+  const pr = premiereReussite(essais);
+  const resumeEssais = pr ? `${S.resumeEssais(essais.length, '')} · ${T.seance.styleReussite(pr.style, pr.essais, new Date(pr.heure).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }))}` : S.resumeEssais(essais.length, '');
   const projet = coffre.liste('projet').find(p => p.carnet === monCarnet() && lire(p, 'bloc') === id);
   const projetActif = projet ? Boolean(lire(projet, 'actif', false)) : false;
   const basculerProjet = async () => { if (projet) await changer(projet, { actif: !projetActif }); else await ajouter('projet', { bloc: id, actif: true }); ici(); };
+  // Q157 : ★ à essayer (gardé avec le projet, propre au carnet)
+  const etoile = projet ? Boolean(lire(projet, 'etoile', false)) : false;
+  const basculerEtoile = async () => { if (projet) await changer(projet, { etoile: !etoile }); else await ajouter('projet', { bloc: id, actif: false, etoile: true }); ici(); };
   const grande = tuile(bloc, echelleDe(salle, d), { taille: 'grande' });
   grande.style.width = '80px'; grande.style.flex = 'none';
   grande.setAttribute('tabindex', '-1');
@@ -437,8 +449,13 @@ export function ficheBloc(racine, id, retour) {
       h('button.carte-lien', { role: 'switch', 'aria-checked': String(projetActif), on: { click: basculerProjet } },
         h('span.corps', { style: 'gap:2px' }, h('b', S.projet), h('span.petit', S.projetAide)),
         h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(projetActif) })),
+      h('button.carte-lien', { role: 'switch', 'aria-checked': String(etoile), on: { click: basculerEtoile } },
+        h('span.corps', { style: 'gap:2px' }, h('b', S.aEssayer), h('span.petit', S.aEssayerAide)),
+        h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(etoile) })),
       h('section.repli', { 'open-repli': '' },
-        h('div.tete', { style: 'min-height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, S.mesEssais), h('span.resume', resumeEssais)),
+        h('div.tete', { style: 'min-height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, S.mesEssais), h('span.resume', resumeEssais),
+          // Q149 : un passage hors séance, depuis la fiche du bloc
+          h('button.btn.ajout.petit-btn', { 'aria-label': T.passage.plus, on: { click: () => panneauResultat({ bloc, salle, discipline: d }, ici) } }, '+')),
         essais.length === 0 ? h('p.aide', { style: 'padding:12px 14px;margin:0' }, S.aucunEssai) :
         h('div', ...essais.map(p => {
           const r = String(lire(p, 'resultat', ''));

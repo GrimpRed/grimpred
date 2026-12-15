@@ -54,6 +54,7 @@ export function seanceDe(prevue, seances) {
 export function statut(prevue, seances, maintenant = Date.now()) {
   const s = seanceDe(prevue, seances);
   if (s) return lire(s, 'fin', 0) ? 'faite' : 'en-cours';
+  if (lire(prevue, 'sautee', false)) return 'sautee';   // Q158 : marquée sautée à la main
   const jour = Number(lire(prevue, 'jour', 0));
   const auj = minuit(maintenant);
   if (jour === auj) return 'aujourdhui';
@@ -188,4 +189,17 @@ export function etatJalons(jalons, passages, trouver, maintenant = Date.now()) {
 /** Jours restants jusqu'à une date (0 si passée). @param {number} date @param {number} [maintenant] */
 export function joursRestants(date, maintenant = Date.now()) {
   return Math.max(0, Math.round((minuit(date) - minuit(maintenant)) / JOUR));
+}
+
+/**
+ * Q158 (0.6.10) : durée habituelle d'une activité, la médiane des 10 dernières séances finies
+ * (au moins 3), en millisecondes ; sinon null.
+ * @param {Element[]} seances @param {string} activite
+ */
+export function dureeHabituelle(seances, activite) {
+  const ds = seances.filter(s => !lire(s, 'supprime', false) && lire(s, 'activite') === activite && lire(s, 'fin', 0))
+    .sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0))).slice(0, 10)
+    .map(s => Number(lire(s, 'fin', 0)) - Number(lire(s, 'debut', 0)) - (/** @type {Array<{debut: number, fin?: number}>} */ (lire(s, 'pauses', []))).reduce((n, p) => n + ((p.fin ?? p.debut) - p.debut), 0))
+    .filter(d => d > 0).sort((a, b) => a - b);
+  return ds.length >= 3 ? ds[Math.floor(ds.length / 2)] : null;
 }

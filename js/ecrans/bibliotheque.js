@@ -9,17 +9,35 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { FICHES, ROUTINES } from '../donnees/bibliotheque.js';
-import { CATEGORIES, fiche as ficheDe } from '../noyau/assistant.js';
+import { CATEGORIES, fiche as ficheDe, fichesCitees } from '../noyau/assistant.js';
+import { ecranLexique } from './aide.js';
 import { simplifier } from '../noyau/mots.js';
 
 /** @typedef {import('../donnees/bibliotheque.js').Fiche} Fiche */
 /** @typedef {import('../noyau/modele.js').Element} Element */
 
 const B = T.biblio;
-/** @type {{cat: string, cherche: string, disc: string, niveau: string, suivi: string, ouvertes: Set<string>}} */
-const etat = { cat: '', cherche: '', disc: '', niveau: '', suivi: '', ouvertes: new Set() };
+/** @type {{cat: string, cherche: string, disc: string, niveau: string, suivi: string, ouvertes: Set<string>, favoris: boolean, semaine: boolean}} */
+const etat = { cat: '', cherche: '', disc: '', niveau: '', suivi: '', ouvertes: new Set(), favoris: false, semaine: false };
 const ICO_LIVRES = 'M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z';
 
+/** Q161 : fiche en favori (gardé avec son suivi). @param {string} nom */
+const estFavori = (nom) => Boolean(suiviDe(nom) && lire(/** @type {Element} */ (suiviDe(nom)), 'favori', false));
+/** @param {string} nom */
+async function basculerFavori(nom) { const s = suiviDe(nom); if (s) await changer(s, { favori: !lire(s, 'favori', false) }); else await ajouter('exercice', { fiche: nom, etat: '', faits: [], favori: true }); }
+/** Q161 : les fiches citées dans les séances prévues de cette semaine (« Nom »). */
+function fichesDeLaSemaine() {
+  const l = new Date(); l.setHours(0, 0, 0, 0); l.setDate(l.getDate() - ((l.getDay() + 6) % 7));
+  const fin = l.getTime() + 7 * 86_400_000;
+  const noms = coffre.liste('prevue').filter(p => p.carnet === monCarnet() && Number(lire(p, 'jour', 0)) >= l.getTime() && Number(lire(p, 'jour', 0)) < fin)
+    .flatMap(p => (/** @type {string[]} */ (lire(p, 'etapes', []))).flatMap(e => fichesCitees(e)));
+  return new Set(noms);
+}
+/** Q161 : 3 fiches proches : même catégorie, niveau voisin, sans la suivante (déjà proposée). @param {Fiche} f */
+function voirAussi(f) {
+  const n = NIVEAUX.indexOf(f.niveau);
+  return toutesLesFiches().filter(x => x.nom !== f.nom && x.nom !== f.ensuite && x.categorie === f.categorie && Math.abs(NIVEAUX.indexOf(x.niveau) - n) <= 1).slice(0, 3);
+}
 /** Le suivi d'une fiche (élément « exercice »). @param {string} nom */
 const suiviDe = (nom) => coffre.liste('exercice').find(e => e.carnet === monCarnet() && lire(e, 'fiche') === nom);
 
@@ -157,8 +175,13 @@ export function ecranFiche(racine, nom, retour) {
       h('section.carte', { style: 'gap:10px' }, h('h2', B.monEtat, h('span.petit', faits.length ? B.faitFois(faits.length, new Date(Math.max(...faits)).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' })) : B.jamaisFait)),
         h('div.segments.quatre', { role: 'group', 'aria-label': B.monEtat }, ...Object.entries(B.etats).map(([k, l]) => h('button', { 'aria-pressed': String(etatActuel === k), on: { click: () => choisir(k) } }, l))),
         h('span.petit', B.etatAide),
-        h('button.btn.moyen', { on: { click: async () => { await noterFait(nom); message(B.note); ici(); } } }, B.faitAujourdhui)),
-      ...contenuFiche(f, { complet: true, ouvrir: (n) => ecranFiche(racine, n, ici) }))));
+        h('div.rangee',
+          h('button.btn.moyen', { on: { click: async () => { await noterFait(nom); message(B.note); ici(); } } }, B.faitAujourdhui),
+          h('button.btn.moyen.favori', { 'aria-pressed': String(estFavori(nom)), on: { click: async () => { await basculerFavori(nom); ici(); } } }, estFavori(nom) ? B.favoriOui : B.favoriNon))),
+      ...contenuFiche(f, { complet: true, ouvrir: (n) => ecranFiche(racine, n, ici) }),
+      // Q161 : « Voir aussi » — des fiches proches (même catégorie, niveau voisin)
+      voirAussi(f).length > 0 && h('section.carte', { style: 'gap:0' }, h('h2', B.voirAussi),
+        ...voirAussi(f).map(x => h('button.ligne', { on: { click: () => ecranFiche(racine, x.nom, ici) } }, h('span.lib', h('b', x.nom), h('span.petit', [x.niveau, x.duree ? B.duree(x.duree) : ''].filter(Boolean).join(' · '))), h('span.val', '›')))))));
 }
 
 /**
@@ -171,16 +194,17 @@ export function ecranBibliotheque(racine, retour) {
   const ici = () => ecranBibliotheque(racine, retour);
   const toutes = toutesLesFiches();
   const q = simplifier(etat.cherche);
-  const passe = (/** @type {Fiche} */ f) => (!etat.disc || disciplinesFiche(f).includes(etat.disc)) && (!etat.niveau || f.niveau === etat.niveau) && (!etat.suivi || etatFiche(f.nom) === etat.suivi)
+  const deLaSemaine = fichesDeLaSemaine();
+  const passe = (/** @type {Fiche} */ f) => (!etat.favoris || estFavori(f.nom)) && (!etat.semaine || deLaSemaine.has(f.nom)) && (!etat.disc || disciplinesFiche(f).includes(etat.disc)) && (!etat.niveau || f.niveau === etat.niveau) && (!etat.suivi || etatFiche(f.nom) === etat.suivi)
     && (!q || simplifier(`${f.nom} ${f.but} ${f.categorie}`).includes(q));
   const fs = toutes.filter(passe);
-  const filtre = !!(q || etat.disc || etat.niveau || etat.suivi);
+  const filtre = !!(q || etat.disc || etat.niveau || etat.suivi || etat.favoris || etat.semaine);
   /** @param {string} k @param {string} lib @param {string} val @param {(v: string) => void} f */
   const puce = (k, lib, val, f) => h('button.puce', { 'aria-pressed': String(k === val), on: { click: () => { f(k === val ? '' : k); ici(); } } }, lib);
   const ligneFiche = (/** @type {Fiche & {aMoi?: boolean}} */ f) => {
     const e = etatFiche(f.nom);
     return h('button.ligne', { on: { click: () => ecranFiche(racine, f.nom, ici) } },
-      h('span.lib', h('b', f.nom + (f.aMoi ? ` · ${B.aMoiCourt}` : '')), h('span.petit', [f.niveau, f.duree ? B.duree(f.duree) : ''].filter(Boolean).join(' · '))),
+      h('span.lib', h('b', (estFavori(f.nom) ? '★ ' : '') + f.nom + (f.aMoi ? ` · ${B.aMoiCourt}` : '')), h('span.petit', [f.niveau, f.duree ? B.duree(f.duree) : ''].filter(Boolean).join(' · '))),
       e !== 'decouvrir' && h('span.etat-fiche', { class: e }, B.etats[e]), h('span', { style: 'color:var(--gris)' }, '›'));
   };
   const parNiveau = (/** @type {Fiche[]} */ l) => [...l].sort((x, y) => NIVEAUX.indexOf(x.niveau) - NIVEAUX.indexOf(y.niveau));
@@ -215,6 +239,10 @@ export function ecranBibliotheque(racine, retour) {
       h('button.icone', { 'aria-label': T.options, on: { click: () => panneau(B.titre, fermer => [h('div.lignes', h('button.ligne', { on: { click: () => { fermer(); editeurFiche(racine, null, ici); } } }, h('span.lib', B.plusExercice), h('span.val', '›')))]) } }, '⋯')),
     h('div.contenu',
       recherche,
+      // Q161 : ★ favoris et « Cette semaine » (fiches citées dans les séances prévues de la semaine)
+      h('div.filtres', { role: 'group', 'aria-label': B.raccourcis },
+        h('button.puce', { 'aria-pressed': String(etat.favoris), on: { click: () => { etat.favoris = !etat.favoris; ici(); } } }, B.favoris),
+        h('button.puce', { 'aria-pressed': String(etat.semaine), on: { click: () => { etat.semaine = !etat.semaine; ici(); } } }, B.cetteSemaine(deLaSemaine.size))),
       h('div.filtres', { role: 'group', 'aria-label': B.discipline }, puce('bloc', 'Bloc', etat.disc, v => { etat.disc = v; }), puce('voie', 'Voie', etat.disc, v => { etat.disc = v; }), puce('maison', T.seance.activites.maison, etat.disc, v => { etat.disc = v; })),
       h('div.filtres', { role: 'group', 'aria-label': B.niveau }, ...NIVEAUX.map(n => puce(n, n, etat.niveau, v => { etat.niveau = v; }))),
       h('section.carte.mon-suivi', h('b', B.monSuivi),
@@ -222,5 +250,6 @@ export function ecranBibliotheque(racine, retour) {
       filtre && h('span.petit', B.nb(fs.length)),
       ...familles,
       routines,
-      filtre && fs.length === 0 && h('p.aide', B.aucun))));
+      filtre && fs.length === 0 && h('p.aide', B.aucun),
+      h('button.carte-lien', { on: { click: () => ecranLexique(racine, ici) } }, h('span.corps', h('b', T.aide.lexique), h('span.petit', T.aide.lexiqueAide)), h('span.fleche', '›')))));
 }

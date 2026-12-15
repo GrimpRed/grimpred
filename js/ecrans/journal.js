@@ -5,6 +5,8 @@
 
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
+import { carteEnGros } from './engros.js';
+import { carteMot, motDe, ecrireMot, peutEcrire } from './motcoach.js';
 import { resumePlan } from './programme.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
@@ -130,6 +132,8 @@ export function seancePassee(racine, id, retour, o = {}) {
 
   const options = () => panneau(J.options, fermer => [h('div.lignes',
     h('button.ligne', { on: { click: () => { fermer(); ecranBilan(racine, id, ici); } } }, h('span.lib', J.modifierSeance, h('span.petit', J.modifierSeanceAide)), h('span.val', '›')),
+    // Q156 : le coach écrit un mot sur le bilan de son grimpeur
+    peutEcrire() && h('button.ligne', { on: { click: () => { fermer(); ecrireMot(s, ici); } } }, h('span.lib', motDe(s) ? T.motCoach.modifier : T.motCoach.plus), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(J.supprimerSeance, f2 => [
       h('p', { style: 'margin:0' }, J.supprimerSeanceAide),
       h('button.btn.danger', { on: { click: async () => { const r = await supprimer([...ps, s]); f2(); retour(); message(J.seanceSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, J.supprimerOui)]); } } },
@@ -150,16 +154,19 @@ export function seancePassee(racine, id, retour, o = {}) {
           h('span.petit', [date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric', month: 'short' }), `${heure(Number(lire(s, 'debut', 0)))} – ${heure(Number(lire(s, 'fin', 0)))}`, salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
         titre !== T.seance.activites[/** @type {keyof typeof T.seance.activites} */ (act)] && h('b.titre-act', titre), // V4
         h('span.petit', [hm(r.duree), lire(s, 'effort', 0) ? J.effortSur10(Number(lire(s, 'effort', 0))) : '', lire(s, 'forme', '') ? T.bilan.formes[/** @type {keyof typeof T.bilan.formes} */ (lire(s, 'forme', ''))] : ''].filter(Boolean).join(' · '))),
+      carteMot(s),
       // En bref
       (grimpe || plan) && h('section.carte', h('b', J.enBref),
         h('div.chiffres-bref',
           grimpe && chiffre(`${r.ok}/${r.passages}`, T.bilan.reussisEssayes),
           grimpe && chiffre(r.meilleure?.eq ?? '—', J.coteMax),
           plan && chiffre(String(plan).replace(/^\D*/, '').split(' ').slice(0, 3).join(' '), T.bilan.plan))),
+      // Q162 : « En gros », pour une séance notée après coup
+      grimpe && carteEnGros(s),
       // Q62 : « + » à droite du titre
       grimpe && h('section.carte', { style: 'gap:0' },
         h('div.ligne-titre-carte', h('b', J.passages), salle && h('button.btn.ajout.petit-btn', { 'aria-label': J.plusPassage, on: { click: passageOublie } }, '+')),
-        ...(ps.length ? [...ps].reverse().map(p => {  // Q31 : le plus récent en haut
+        ...(ps.some(p => !lire(p, 'enGros', false)) ? [...ps].filter(p => !lire(p, 'enGros', false)).reverse().map(p => {  // Q31 : le plus récent en haut
           const b = coffre.trouver(String(lire(p, 'bloc', '')));
           const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
           const res = String(lire(p, 'resultat', ''));

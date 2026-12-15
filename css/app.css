@@ -204,7 +204,7 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .entete.groupe .icone { color: var(--sur-gp); border-color: var(--sur-gp); }
 /* 0.6.4 · F2 : « Annuler » dans le petit message */
 .message { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); background: var(--encre); color: var(--fond); padding: 12px 16px; border-radius: 12px; font-weight: 600; z-index: 12; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 12px; }
-.annuler-message { flex: none; min-height: 36px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--orange); background: transparent; color: var(--fond); font: 700 14px/1 Inter, system-ui, sans-serif; }
+.annuler-message { flex: none; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--orange); background: transparent; color: var(--fond); font: 700 14px/1 Inter, system-ui, sans-serif; }
 /* ===== Boutons, choix et champs ===== */
 .aide { font-size: 14px; color: var(--gris); margin: 0; }
 .petit { font-size: 12px; color: var(--gris); }
@@ -213,7 +213,8 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .btn.ajout { border: 2px solid var(--anneau); color: var(--encre); }
 .btn.danger { border: 2px solid var(--echec); color: var(--echec-texte); }
 .btn.moyen { min-height: 40px; font-size: 15px; font-weight: 600; }
-.btn.petit-btn { min-height: 40px; font-size: 14px; font-weight: 600; padding: 0 10px; border-radius: 10px; }
+.btn.petit-btn { min-height: 40px; font-size: 14px; font-weight: 600; padding: 0 10px; border-radius: 10px;  min-width: 40px;}
+.btn.ajout.petit-btn { min-width: 44px; }
 .btn.petit-btn.fleche-nav { min-width: 44px; min-height: 44px; font-size: 18px; }
 .btn:disabled { opacity: 1; cursor: default; background: var(--creux); border-color: var(--creux); color: var(--gris); box-shadow: none; }
 .btn.plein { width: 100%; }
@@ -359,7 +360,8 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .phase.realisation { background: #4A2A08; color: #fff; }
 html[data-theme="sombre"] .phase { border-color: rgba(241,233,221,.35); }
 .bande-phases { display: flex; gap: 3px; }
-.bande-phases > * { flex: 1; min-width: 0; height: 30px; padding: 0; font-size: 11px; }
+.bande-phases > * { flex: 1; min-width: 0; height: 30px; }
+button.bande-phases > *, .bande-phases > button { height: 44px; padding: 0; font-size: 11px; }
 .bande-phases > .en-cours { outline: 2px solid var(--encre); outline-offset: 1px; }
 .ligne-titre { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ligne-titre b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
@@ -436,6 +438,7 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .carte-t.pliable > .tete-t { padding: 10px 14px; }
 .carte-t.pliable > .resume-pli { padding: 6px 14px 10px; }
 /* ===== Tuiles des prises ===== */
+.etoile-tuile { position: absolute; left: 4px; bottom: 2px; font-size: 13px; line-height: 1; color: #E8A33C; text-shadow: 0 0 2px rgba(0,0,0,.6); }
 /* Tuiles (D11 + étape 4) : relief doux, sans contour sauf les prises blanches */
 .grille { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 8px; row-gap: 16px; padding-top: 10px; }
 .grille.grande { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 10px; }
@@ -659,7 +662,7 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .carte-bloc > .ligne-titre { display: flex; align-items: flex-start; gap: 8px; }
 .carte-bloc .zone-bloc { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; background: transparent; border: none; color: inherit; font: inherit; text-align: left; padding: 0; }
 .carte-bloc .zone-bloc .ligne-titre { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.carte-bloc .plier { flex: none; width: 36px; height: 36px; border-radius: 18px; border: 2px solid rgba(255,255,255,.7); background: transparent; color: #fff; font-size: 14px; }
+.carte-bloc .plier { flex: none; width: 44px; height: 44px; border-radius: 22px; border: 2px solid rgba(255,255,255,.7); background: transparent; color: #fff; font-size: 14px; }
 .carte-bloc.pale { background: var(--prog-pale); color: var(--encre); box-shadow: inset 0 0 0 2px var(--prog); }
 .carte-bloc.pale .petit { color: var(--gris); opacity: 1; }
 .carte-bloc.pale .titre-ocre { color: var(--prog-texte); }
@@ -714,10 +717,23 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .ligne-cal { display: grid; gap: 3px; align-items: stretch; grid-template-columns: 34px repeat(7, minmax(0, 1fr)) 26px; }
 .points-jour .points-plus { font: 800 9px/1 var(--chiffres); color: var(--gris); align-self: center; }
 /* ===== Séance et bilan ===== */
+.mot-coach { box-shadow: inset 4px 0 0 var(--prog), var(--ombre-carte); }
+/* Q162 · En gros */
+.entete-engros, .ligne-engros { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; align-items: center; padding: 6px 14px; }
+.entete-engros { font-size: 12px; font-weight: 700; color: var(--gris); text-align: center; }
+.ligne-engros + .ligne-engros { border-top: 1px solid var(--sep); }
+.cote-engros { font: 800 18px/1 var(--chiffres); }
+.mini-pas { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.mini-pas button { width: 44px; height: 44px; border-radius: 22px; border: 2px solid var(--anneau); background: transparent; color: var(--encre); font: 800 18px/1 Inter, sans-serif; }
+.mini-pas button:disabled { opacity: .35; }
+.mini-pas b { min-width: 22px; text-align: center; font: 800 17px/1 var(--chiffres); }
+.pilule-style { flex: none; padding: 3px 9px; border-radius: 10px; background: var(--creux); color: var(--encre); font-size: 12px; font-weight: 700; }
+.panneau-noter .rangee .btn.moyen { flex: 1 1 auto; padding: 0 8px; white-space: nowrap; font-size: 14px; }
+.btn.a-vue[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--sur-action); }
 /* Séance */
 .chrono { font: 800 72px/.9 var(--chiffres); letter-spacing: -2px; }
 .repos { font-size: 13px; font-weight: 700; color: var(--action-texte); min-height: 1em; }
-.intensite .boite[aria-pressed="true"] { background: var(--douleur); border-color: var(--douleur); color: var(--sur-douleur); }
+/* C7 (0.6.7) : une seule couleur de sélection dans Douleur (celle des choix) */
 .seance .entete h1 { color: var(--barre-txt2) !important; }
 .carte-chrono.voie { background: var(--voie); }
 .carte-chrono.maison { background: var(--maison); }
@@ -740,6 +756,17 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .carte-chrono.maison .btn.btn-repos { color: var(--maison); }
 .carte-chrono.course .btn.btn-repos { color: var(--course); }
 /* ===== Évolution ===== */
+/* Q160 · barres par mois ; N1 · mesures */
+.table-trim { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 6px 4px; align-items: center; font-size: 13px; }
+.cellule-trim { text-align: center; font-weight: 700; }
+.barres-mois { display: grid; grid-template-columns: repeat(12, 1fr); align-items: end; gap: 2px; height: 104px; }
+.col-mois { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; }
+.barre-mois { width: 70%; border-radius: 3px 3px 0 0; }
+.val-mois { font-size: 11px; font-weight: 700; color: var(--gris); min-height: 13px; }
+.lib-mois { font-size: 11px; color: var(--gris); text-transform: uppercase; }
+.mesure-ligne { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid var(--sep); font-size: 14px; }
+.champ-mesure { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--carte); box-shadow: var(--ombre-carte); }
+.champ-mesure input { height: 48px; border-radius: 12px; border: 1.5px solid var(--anneau); background: transparent; color: var(--encre); font: 600 17px Inter, sans-serif; padding: 0 12px; }
 .grand-chiffre { font: 800 36px/1 var(--chiffres); }
 .col-sem { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 4px; border: none; background: transparent; padding: 0; color: var(--encre); font: inherit; }
 .pile { display: flex; flex-direction: column-reverse; gap: 3px; justify-content: flex-start; }
@@ -754,7 +781,7 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .frise-jalons .pas-jalon + .pas-jalon { margin-left: 18px; position: relative; }
 .frise-jalons .pas-jalon + .pas-jalon::before { content: ''; position: absolute; right: 100%; top: 50%; width: 18px; height: 2px; background: var(--trait); }
 .legende-phases { display: flex; flex-wrap: wrap; gap: 6px; }
-.legende-phases .phase { min-height: 34px; padding: 0 10px; font-size: 13px; font-weight: 700; }
+.legende-phases .phase { min-height: 40px; padding: 0 10px; font-size: 13px; font-weight: 700; }
 .legende-phases .phase.pinceau { box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px var(--action); }
 .pile-niv .jamais { background: var(--a); opacity: .28; }
 .pile-niv .projet { background: repeating-linear-gradient(135deg, var(--a) 0 4px, var(--carte) 4px 7px); }
@@ -828,6 +855,9 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .mois-annee .cases span.course { background: var(--course); }
 .fleche-mois { flex: none; width: 18px; text-align: center; color: var(--gris); font-size: 16px; font-weight: 800; }
 /* ===== Mon profil et objectif ===== */
+/* T2 (0.6.7) : titres tapés en minuscule, première lettre en majuscule à l'affichage */
+.titre-ocre { display: block; }
+.titre-ocre::first-letter, .ligne-titre-carte b::first-letter { text-transform: uppercase; }
 .pas-jalon { width: 28px; height: 28px; flex: none; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; border: 2px solid var(--gris); color: var(--gris); box-sizing: border-box; background: var(--carte); }
 .pas-jalon.atteint { background: var(--ok); border-color: var(--ok); color: #fff; }
 /* Mon profil */
@@ -864,6 +894,16 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .entete-salle .pilules { display: flex; gap: 6px; }
 /* V11 : sur une surface colorée, les pilules ont un fond blanc translucide */
 .entete-salle .pilule, .carte-salle .pilule { background: rgba(255,255,255,.8); color: #2A2320; }
+/* 0.6.6 · page d'un grimpeur (Q142) : deux gros boutons, seul accès à son carnet */
+.carte-personne > .fleche { font-size: 20px; font-weight: 800; }
+.douleur-carte { font-size: 12px; color: var(--sur-gp); }
+.deux-acces { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gros-acces { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; min-height: 140px; border-radius: 18px; border: 2px solid var(--orange); background: var(--carte); box-shadow: var(--ombre-carte); color: var(--encre); font: inherit; text-align: left; }
+.gros-acces b { font: 800 19px/1.1 var(--chiffres); }
+.gros-acces .petit { color: var(--gris); flex: 1; }
+.gros-acces .ouvrir { align-self: flex-end; font-weight: 800; font-size: 13px; }
+.rond-acces { width: 36px; height: 36px; border-radius: 18px; background: var(--rubrique); color: #E3B45A; display: flex; align-items: center; justify-content: center; }
+.rappel-carte { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--rappel); box-shadow: inset 0 0 0 2px var(--rappel-bord); color: var(--encre); font-size: 14px; }
 .rangee-secteurs { display: flex; align-items: center; gap: 8px; }
 .entete-salle .petit { color: #4A4038; }
 /* Salle : barres plus fines, plusieurs cotes à la fois, cote puis nombre sous la barre, sigles B / V */
@@ -919,10 +959,12 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 /* H4 : une personne = carte pleine à sa couleur */
 .carte-personne { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: none; color: var(--sur-gp); text-align: left; font: inherit; width: 100%; box-shadow: var(--ombre-btn); background: var(--p, var(--lisere)); }
 /* coach (Q115, Q118) */
-.carte-personne .crayon-nuit { width: 38px; height: 38px; }
 .carte-coach .carte-personne .icone { background: transparent; }
-.carte-personne > .zone-carnet { flex: 1; display: flex; align-items: center; gap: 12px; background: transparent; border: none; color: inherit; font: inherit; text-align: left; padding: 0; min-width: 0; }
+/* Q163 · « ⓘ Comment c'est calculé » */
+.info-calcul { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 6px; border-radius: 20px; border: 1.5px solid var(--anneau); background: transparent; color: var(--encre); font: 600 13px Inter, sans-serif; }
+.rond-info { width: 22px; height: 22px; border-radius: 11px; background: var(--rubrique); color: #fff; display: flex; align-items: center; justify-content: center; font: italic 700 13px Georgia, serif; }
 /* ===== Bibliothèque ===== */
+.btn.favori[aria-pressed="true"] { border-color: var(--orange); }
 /* Bibliothèque (Q111) */
 .famille > .tete-t { border: none; background: transparent; width: 100%; text-align: left; font: inherit; color: var(--encre); }
 /* ===== Autres ===== */
@@ -934,8 +976,8 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .niveau-ligne { min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 14px; }
 .niveau-ligne + .niveau-ligne { border-top: 1px solid var(--sep); }
 .niveau-ligne b { width: 70px; font: 800 18px/1 var(--chiffres); }
-.niveau-ligne select { width: auto; min-width: 90px; height: 36px; }
-.fil-nb { width: 24px; font: 800 20px/1 var(--chiffres); }
+.niveau-ligne select { width: auto; min-width: 90px; height: 44px; }
+.fil-nb { flex: none; max-width: 92px; font: 800 13px/1.15 var(--chiffres); }
 .barre { height: 4px; border-radius: 2px; background: var(--trait); overflow: hidden; }
 .barre span { display: block; height: 100%; background: var(--action); animation: vider 5s linear forwards; }
 @keyframes vider { from { width: 100%; } to { width: 0; } }
@@ -992,6 +1034,13 @@ html[data-theme="sombre"] .carte-bouton.t-histo { --th: #DDB46E; }
 .etape-coche { display: flex; align-items: center; gap: 10px; min-height: 46px; border-top: 1px solid var(--sep); }
 .etape-coche .lib { flex: 1; font-size: 15px; }
 .etape-coche.fait .lib { color: var(--gris); text-decoration: line-through; }
+/* E1 (0.6.7) : la coche se touche sur 44 px, le rond reste de 30 */
+button.coche { width: 44px !important; height: 44px !important; border: none !important; background: transparent !important; position: relative; flex: none; }
+button.coche::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 2.5px solid var(--gris); box-sizing: border-box; }
+button.coche[aria-checked="true"]::before { background: var(--ok); border-color: var(--ok); }
+button.coche[aria-checked="true"] { color: #fff; }
+button.coche { isolation: isolate; }
+button.coche::before { z-index: -1; }
 .etape-coche .coche, .coche { width: 30px; height: 30px; border-radius: 15px; border: 2.5px solid var(--gris); background: transparent; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: #fff; flex: none; padding: 0; }
 .etape-coche.fait .coche { background: var(--ok); border-color: var(--ok); }
 .ligne-salle { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 2px solid rgba(0,0,0,.10); color: #2A2320; font: inherit; text-align: left; }
